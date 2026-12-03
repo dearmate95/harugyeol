@@ -1,0 +1,5 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+[build]
+  command = "python3 src/build.py && mkdir -p dist && cp '하루결.html' dist/index.html"
+  publish = "dist"

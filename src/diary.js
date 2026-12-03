@@ -1,0 +1,355 @@
+(() => {
+  'use strict';
+
+  const data = window.DiaryData;
+  const byId = id => document.getElementById(id);
+  const daily = byId('daily-view');
+  const fields = Array.from(daily.querySelectorAll('[data-field]'));
+  const events = byId('events');
+  const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
+  const defaultFoot = '기록은 이 브라우저에 자동 저장됩니다.';
+  let selected = data.today();
+  let month = selected.slice(0, 7);
+  let view = 'daily';
+  let dirty = false;
+  let marked = new Set();
+  let lastEdited = null;
+  const inlineError = document.createElement('p');
+  inlineError.className = 'save-line error';
+  inlineError.setAttribute('role', 'alert');
+
+  function icon(name) {
+    const span = document.createElement('span');
+    span.dataset.icon = name;
+    span.setAttribute('aria-hidden', 'true');
+    return span;
+  }
+
+  function setDevice(label, name = 'lock') {
+    const device = document.querySelector('.device');
+    if (device.dataset.status === label) return;
+    device.dataset.status = label;
+    device.replaceChildren(icon(name), document.createTextNode(label));
+    window.decorateIcons(device);
+  }
+
+  function dayLabel(date) {
+    const [year, monthNumber, day] = date.split('-').map(Number);
+    const weekday = weekdays[new Date(date + 'T12:00:00Z').getUTCDay()];
+    return year + '년 ' + monthNumber + '월 ' + day + '일 ' + weekday + '요일';
+  }
+
+  function moveMonth(offset) {
+    month = data.shiftMonth(month, offset);
+    drawCalendar();
+  }
+
+  function drawCalendar() {
+    const first = month + '-01';
+    const grid = document.createDocumentFragment();
+    const [year, monthNumber] = month.split('-').map(Number);
+    byId('month-label').textContent = year + '년 ' + monthNumber + '월';
+    const today = data.today();
+    let day = data.week(first)[0];
+    for (let i = 0; i < 42; i++) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'cal-day';
+      button.dataset.day = day;
+      button.textContent = Number(day.slice(-2));
+      button.classList.toggle('outside', !day.startsWith(month));
+      button.classList.toggle('today', day === today);
+      button.classList.toggle('selected', day === selected);
+      button.classList.toggle('sunday', i % 7 === 6);
+      button.classList.toggle('recorded', marked.has(day));
+      button.setAttribute('aria-pressed', String(day === selected));
+      if (day === today) button.setAttribute('aria-current', 'date');
+      button.setAttribute('aria-label', dayLabel(day) + (marked.has(day) ? ' · 기록 있음' : ''));
+      grid.append(button);
+      day = data.shift(day, 1);
+      if (i % 7 === 6 && day.slice(0, 7) > month) break;
+    }
+    byId('cal-grid').replaceChildren(grid);
+  }
+
+  function drawMonthPreview() {
+    const monthKey = data.reviewMonth(data.today());
+    const days = data.monthDays(monthKey);
+    const last = days[days.length - 1];
+    byId('review-range').textContent = days[0].replaceAll('-', '.') + ' – ' + last.slice(5).replace('-', '.');
+    byId('review-small-title').textContent = Number(monthKey.slice(5)) + '월 회고';
+    byId('review-count').textContent = days.filter(day => marked.has(day)).length;
+    byId('review-total').textContent = '/ ' + days.length + '일';
+    const segments = byId('review-segments');
+    segments.style.gridTemplateColumns = 'repeat(' + days.length + ', minmax(0,1fr))';
+    segments.replaceChildren(...days.map(day => {
+      const line = document.createElement('i');
+      line.classList.toggle('filled', marked.has(day));
+      return line;
+    }));
+  }
+
+  function drawHero() {
+    const isDaily = view === 'daily';
+    const title = byId('page-title');
+    const caption = byId('cover-caption');
+    const dateArea = byId('cover-date');
+    title.closest('.cover').classList.toggle('simple', !isDaily);
+    byId('jump-scene').hidden = !isDaily;
+    caption.hidden = isDaily;
+    dateArea.replaceChildren();
+    if (isDaily) {
+      title.textContent = selected === data.today() ? '오늘의 기록' : '이날의 기록';
+      const picker = document.createElement('label');
+      picker.className = 'date-pick';
+      const input = document.createElement('input');
+      input.type = 'date';
+      input.value = selected;
+      input.setAttribute('aria-label', '기록 날짜 선택');
+      input.addEventListener('change', () => {
+        if (!input.value || !openDate(input.value)) input.value = selected;
+      });
+      picker.append(dayLabel(selected), icon('calendar'), input);
+      dateArea.append(picker);
+      window.decorateIcons(dateArea);
+    } else if (view === 'weekly') {
+      title.textContent = '주간 회고';
+      caption.textContent = '한 주 동안 기억에 남은 장면을 읽고, 다음 주에 이어 갈 일을 골라요.';
+    } else if (view === 'monthly') {
+      title.textContent = '월간 회고';
+      caption.textContent = '한 달의 장면을 다시 읽고, 다음 달에 해 볼 일을 적어요.';
+    } else {
+      title.textContent = '강의 노트';
+      caption.textContent = '다이어리에 담고 싶은 아이디어를 사진으로 모아 두세요.';
+    }
+  }
+
+  function refreshEventLabels() {
+    Array.from(events.children).forEach((row, i) => {
+      const n = i + 1;
+      row.querySelector('[type=time]').setAttribute('aria-label', '활동 ' + n + ' 시간');
+      row.querySelector('[type=text]').setAttribute('aria-label', '활동 ' + n + ' 내용');
+      row.querySelector('button').setAttribute('aria-label', '활동 ' + n + ' 삭제');
+    });
+  }
+
+  function appendEvent(item = {}) {
+    const row = document.createElement('div');
+    row.className = 'event-row';
+    const time = document.createElement('input');
+    time.type = 'time';
+    time.value = item.time || '';
+    const activity = document.createElement('input');
+    activity.type = 'text';
+    activity.placeholder = '무엇을 했나요?';
+    activity.value = item.text || '';
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'icon-btn';
+    remove.append(icon('trash'));
+    remove.addEventListener('click', () => {
+      const next = row.nextElementSibling || row.previousElementSibling;
+      row.remove();
+      if (!events.children.length) appendEvent();
+      refreshEventLabels();
+      lastEdited = (next || events.firstElementChild).querySelector('[type=text]');
+      lastEdited.focus();
+      dirty = true;
+      save();
+    });
+    row.append(time, activity, remove);
+    events.append(row);
+    window.decorateIcons(row);
+    return activity;
+  }
+
+  function setExample(open) {
+    byId('scene-example').hidden = !open;
+    byId('example-toggle').setAttribute('aria-expanded', String(open));
+    byId('example-toggle').textContent = open ? '예시 닫기' : '작성 예시';
+  }
+
+  function readForm() {
+    const entry = {};
+    for (const field of fields) entry[field.dataset.field] = field.value;
+    entry.events = Array.from(events.children, row => ({
+      time: row.querySelector('[type=time]').value,
+      text: row.querySelector('[type=text]').value
+    }));
+    return entry;
+  }
+
+  function clearError() {
+    inlineError.remove();
+    daily.querySelectorAll('[aria-invalid]').forEach(field => field.removeAttribute('aria-invalid'));
+    byId('foot-state').classList.remove('error');
+    byId('foot-state').textContent = defaultFoot;
+  }
+
+  function showError(message, field) {
+    setDevice('저장 확인 필요');
+    if (field) field.setAttribute('aria-invalid', 'true');
+    const section = (field || lastEdited)?.closest('.paper') || daily.querySelector('.scene-card');
+    if (inlineError.parentNode !== section) section.append(inlineError);
+    if (inlineError.textContent !== message) inlineError.textContent = message;
+    byId('foot-state').textContent = message;
+    byId('foot-state').classList.add('error');
+    byId('save-line').textContent = '';
+  }
+
+  function save() {
+    if (!dirty) return true;
+    const invalid = daily.querySelector('input:invalid');
+    if (invalid) {
+      const message = invalid.id === 'sleep' ? '수면 시간을 0~24시간 사이로 입력해 주세요.' :
+        invalid.id === 'steps' ? '걸음 수를 0 이상의 정수로 입력해 주세요.' : '활동 시간을 확인해 주세요.';
+      showError(message, invalid);
+      return false;
+    }
+    const entry = readForm();
+    try {
+      data.put(selected, entry);
+    } catch (error) {
+      const validation = error instanceof RangeError;
+      showError(validation ? error.message : '아직 저장되지 않았어요. 브라우저의 저장 공간과 설정을 확인해 주세요.',
+        validation ? lastEdited : null);
+      return false;
+    }
+    dirty = false;
+    clearError();
+    setDevice('자동 저장됨', 'check');
+    const hasRecord = data.hasContent(entry);
+    if (hasRecord !== marked.has(selected)) {
+      if (hasRecord) marked.add(selected);
+      else marked.delete(selected);
+      drawCalendar();
+      drawMonthPreview();
+    }
+    const message = hasRecord ? '이 브라우저에 저장했어요.' : '기록을 비웠어요.';
+    if (byId('save-line').textContent !== message) byId('save-line').textContent = message;
+    return true;
+  }
+
+  function finishEdits() {
+    if (!dirty || save()) return true;
+    const focusTarget = daily.querySelector('[aria-invalid]') || lastEdited;
+    focusTarget?.focus();
+    inlineError.scrollIntoView({block: 'nearest'});
+    return false;
+  }
+
+  function loadDay(entry) {
+    dirty = false;
+    clearError();
+    setDevice('브라우저 보관');
+    lastEdited = null;
+    fields.forEach(field => { field.value = entry[field.dataset.field]; });
+    byId('why-panel').open = Boolean(entry.why.trim());
+    byId('experiment').closest('details').open = Boolean(entry.experiment.trim());
+    events.replaceChildren();
+    for (const item of entry.events.length ? entry.events : [{}]) appendEvent(item);
+    refreshEventLabels();
+    setExample(false);
+    byId('daily-ai').replaceChildren(window.createReflectionPrompt({date: selected}));
+    byId('save-line').textContent = '';
+    drawCalendar();
+    drawMonthPreview();
+  }
+
+  function openDate(date) {
+    if (!finishEdits()) return false;
+    let entry;
+    try {
+      data.week(date);
+      entry = data.get(date);
+    } catch {
+      showError('이 날짜의 기록을 열 수 없어요. 날짜와 브라우저 저장소를 확인해 주세요.');
+      return false;
+    }
+    selected = date;
+    month = selected.slice(0, 7);
+    loadDay(entry);
+    if (view !== 'daily') switchView('daily');
+    else drawHero();
+    return true;
+  }
+
+  function switchView(next) {
+    if (view === next || !finishEdits()) return;
+    if (view === 'refs') window.clearReferences();
+    if (view !== 'daily') byId(view + '-view').replaceChildren();
+    view = next;
+    setDevice('브라우저 보관');
+    document.querySelectorAll('nav [data-view]').forEach(button => {
+      const active = button.dataset.view === next;
+      byId(button.dataset.view + '-view').hidden = !active;
+      if (active) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    });
+    drawHero();
+    if (next === 'weekly') window.renderWeekly(byId('weekly-view'), data.reviewWeek(data.today()), openDate);
+    if (next === 'monthly') window.renderMonthly(byId('monthly-view'), data.reviewMonth(data.today()), openDate);
+    if (next === 'refs') window.renderReferences(byId('refs-view'));
+    window.scrollTo({top: 0, behavior: 'instant'});
+  }
+
+  daily.addEventListener('input', event => {
+    if (!event.target.matches('[data-field], .event-row input')) return;
+    lastEdited = event.target;
+    dirty = true;
+    save();
+  });
+  byId('example-toggle').addEventListener('click', () => setExample(byId('scene-example').hidden));
+  byId('add-event').addEventListener('click', () => {
+    const input = appendEvent();
+    refreshEventLabels();
+    input.focus();
+  });
+  byId('jump-scene').addEventListener('click', () => byId('scene').focus());
+  byId('prev-month').addEventListener('click', () => moveMonth(-1));
+  byId('next-month').addEventListener('click', () => moveMonth(1));
+  function chooseCalendarDay(date, focusSelection) {
+    if (!openDate(date)) return;
+    if (window.matchMedia('(max-width:720px)').matches) {
+      const heading = byId('page-title');
+      heading.tabIndex = -1;
+      heading.focus({preventScroll:true});
+      window.scrollTo({top: 0, behavior: 'instant'});
+    } else if (focusSelection) {
+      byId('cal-grid').querySelector('.selected').focus({preventScroll:true});
+    }
+  }
+  byId('go-today').addEventListener('click', () => chooseCalendarDay(data.today(), false));
+  byId('cal-grid').addEventListener('click', event => {
+    const button = event.target.closest('[data-day]');
+    if (button) chooseCalendarDay(button.dataset.day, true);
+  });
+  byId('jump-monthly').addEventListener('click', () => switchView('monthly'));
+  document.querySelectorAll('nav [data-view]').forEach(button => {
+    button.addEventListener('click', () => switchView(button.dataset.view));
+  });
+  document.querySelector('.brand').addEventListener('click', event => {
+    event.preventDefault();
+    switchView('daily');
+  });
+  window.addEventListener('beforeunload', event => {
+    if (dirty) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  });
+  window.addEventListener('storage', event => {
+    if (event.key !== null && !event.key.startsWith('three-b-diary.v1.day.')) return;
+    marked = new Set(data.dates());
+    drawCalendar();
+    drawMonthPreview();
+    if (dirty) return;
+    const changedSelectedDay = event.key === null || event.key.endsWith(selected);
+    if (changedSelectedDay && !daily.contains(document.activeElement)) loadDay(data.get(selected));
+  });
+
+  window.decorateIcons();
+  marked = new Set(data.dates());
+  loadDay(data.get(selected));
+  drawHero();
+})();

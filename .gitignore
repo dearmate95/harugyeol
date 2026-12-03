@@ -1,0 +1,6 @@
+.env
+.env.local
+
+.env.*
+.netlify/
+dist/

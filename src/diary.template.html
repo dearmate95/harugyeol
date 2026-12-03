@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f9f8f4">
+  <title>하루결 · 나의 다이어리</title>
+  <style>/* DIARY_STYLES */</style>
+</head>
+<body>
+  <a class="skip" href="#main">본문으로 이동</a>
+  <header class="topbar">
+    <div class="top-inner">
+      <a class="brand" href="#daily" aria-label="하루결 일간 기록"><span class="brandmark" aria-hidden="true"><i></i><i></i><i></i></span>하루결</a>
+      <nav aria-label="다이어리 메뉴">
+        <button data-view="daily" aria-current="page">일간 기록</button>
+        <button data-view="weekly">주간 회고</button>
+        <button data-view="monthly">월간 회고</button>
+        <button data-view="refs">강의 노트</button>
+      </nav>
+      <span class="device"><span data-icon="lock"></span> 브라우저 보관</span>
+    </div>
+  </header>
+  <main id="main" class="shell">
+    <section class="cover" aria-labelledby="page-title">
+      <div class="cover-content"><div class="cover-date" id="cover-date"></div>
+        <h1 id="page-title">오늘의 기록</h1>
+        <button id="jump-scene" class="ink-button"><span data-icon="pen"></span>한 장면 쓰기</button>
+        <p class="cover-caption" id="cover-caption" hidden></p>
+      </div>
+    </section>
+    <div id="daily-view" class="day-layout">
+      <div class="writing">
+        <section class="paper scene-card">
+          <div class="section-head"><div class="heading-line"><span class="glyph" data-icon="frame"></span><h2>오늘의 한 장면</h2></div>
+            <button class="quiet example-toggle" aria-expanded="false" aria-controls="scene-example" id="example-toggle">작성 예시</button></div>
+          <p id="scene-example" class="example" hidden><strong>작성 예시</strong>산책길에 친구에게 전화를 걸었다. 집 앞에 다 왔는데도 이야기가 끝나지 않아 골목을 한 바퀴 더 돌았다.</p>
+          <label class="sr-only" for="scene">오늘의 한 장면</label>
+          <textarea class="ruled" id="scene" data-field="scene" rows="3" placeholder="오래 기억하고 싶은 순간을 한 줄로 남겨보세요."></textarea>
+          <details id="why-panel" class="reason"><summary><span data-icon="plus"></span>이 장면을 남기고 싶은 이유</summary>
+            <label class="sr-only" for="why">이 장면을 남기고 싶은 이유</label><textarea id="why" rows="2" data-field="why" placeholder="그 순간의 어떤 점이 내 마음에 남았나요?"></textarea>
+          </details>
+        </section>
+        <section class="paper checkin">
+          <div class="section-head"><div class="heading-line"><span class="glyph" data-icon="sprout"></span><h2>3B 체크인</h2></div></div>
+          <p class="section-note">오늘 돌본 것, 배운 것, 몸으로 느낀 것을 골라 적어 보세요.</p>
+          <div class="b-row"><div class="b-icon sage" data-icon="wind"></div><label for="breath"><b>Breath</b><span>나를 돌본 시간</span></label><input type="text" id="breath" data-field="breath" placeholder="예) 일어나서 창문 열기"></div>
+          <div class="b-row"><div class="b-icon gold" data-icon="book"></div><label for="brain"><b>Brain</b><span>배우고 생각한 시간</span></label><input type="text" id="brain" data-field="brain" placeholder="예) 책에서 마음에 든 문장"></div>
+          <div class="b-row"><div class="b-icon clay" data-icon="walk"></div><label for="body"><b>Body</b><span>오늘 몸의 상태</span></label><input type="text" id="body" data-field="body" placeholder="예) 걸은 뒤 어깨가 가벼웠다"></div>
+          <div class="metrics"><label for="sleep">수면 <span><input id="sleep" data-field="sleep" type="number" min="0" max="24" step="any" inputmode="decimal" placeholder="–"> 시간</span></label>
+            <label for="steps">걸음 수 <span><input id="steps" data-field="steps" type="number" min="0" step="1" inputmode="numeric" placeholder="–"> 보</span></label></div>
+        </section>
+        <section class="paper">
+          <div class="section-head"><div class="heading-line"><span class="glyph" data-icon="clock"></span><h2>시간 기록</h2></div><button id="add-event" class="quiet"><span data-icon="plus"></span>활동 추가</button></div>
+          <p class="section-note">실제로 시간을 쓴 일부터 한 줄씩 적어 보세요.</p>
+          <div id="events"></div>
+        </section>
+        <section class="paper reflection">
+          <div class="section-head"><div class="heading-line"><span class="glyph" data-icon="note"></span><h2>하루 돌아보기</h2></div></div>
+          <label for="work">오늘의 업무</label><textarea data-field="work" id="work" rows="2" placeholder="오늘 마친 일이나 이어서 할 일은 무엇인가요?"></textarea>
+          <label for="discovery">오늘의 발견</label><textarea data-field="discovery" id="discovery" rows="2" placeholder="오늘 나에 대해 새롭게 알게 된 점이 있나요?"></textarea>
+          <label for="question">내일의 질문</label><textarea data-field="question" id="question" rows="2" placeholder="내일 하루를 보내며 무엇을 눈여겨보고 싶나요?"></textarea>
+          <details class="reason experiment"><summary><span data-icon="plus"></span>내일 해 볼 작은 실험</summary>
+            <label for="experiment" class="sr-only">내일 해 볼 작은 실험</label><textarea data-field="experiment" id="experiment" rows="2" placeholder="예) 점심 직후 10분 걸어 보고 오후의 몸 상태를 적기"></textarea>
+          </details>
+        </section>
+        <div id="daily-ai"></div>
+        <div class="save-line" id="save-line" role="status" aria-live="polite"></div>
+      </div>
+      <aside class="side">
+        <section class="paper calendar" aria-label="기록 달력"><div class="cal-head"><h2 id="month-label"></h2><div><button class="icon-btn" id="prev-month" aria-label="이전 달"><span data-icon="left"></span></button><button class="icon-btn" id="next-month" aria-label="다음 달"><span data-icon="right"></span></button></div></div>
+          <div class="week-labels" aria-hidden="true"><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span><span>일</span></div>
+          <div class="cal-grid" id="cal-grid"></div>
+          <div class="cal-foot"><span><i></i>기록한 날</span><button id="go-today">오늘로 이동</button></div>
+        </section>
+        <section class="week-snapshot" aria-labelledby="review-small-title">
+          <div class="week-tag" id="review-range"></div><h2 id="review-small-title">월간 회고</h2>
+          <div class="weekly-count"><strong id="review-count">0</strong><span id="review-total"></span></div>
+          <div class="segments" aria-hidden="true" id="review-segments"></div>
+          <button id="jump-monthly">월간 회고 열기 <span data-icon="right"></span></button>
+        </section>
+      </aside>
+    </div>
+    <div id="weekly-view" hidden></div>
+    <div id="monthly-view" hidden></div>
+    <div id="refs-view" hidden></div>
+  </main>
+  <footer class="footer"><span class="footer-brand">하루결</span><span id="foot-state">기록은 이 브라우저에 자동 저장됩니다.</span></footer>
+  <noscript>다이어리를 사용하려면 브라우저에서 자바스크립트를 켜 주세요.</noscript>
+  <!-- DIARY_SCRIPTS -->
+</body>
+</html>
