@@ -68,7 +68,8 @@ function readPlan(result) {
 }
 
 function apiKey() {
-  return globalThis.Netlify?.env?.get('OPENAI_API_KEY') || process.env.OPENAI_API_KEY;
+  // Netlify can inject OPENAI_API_KEY for its own AI Gateway. Only use the diary owner's key.
+  return globalThis.Netlify?.env?.get('HARUGYEOL_OPENAI_API_KEY') || process.env.HARUGYEOL_OPENAI_API_KEY;
 }
 
 export async function handleRecordSearch(request, {getUser, getKey = apiKey, reserve = reserveSearch, send = fetch}) {
