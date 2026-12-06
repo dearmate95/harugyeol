@@ -21,7 +21,8 @@
     unavailable();
     return;
   }
-  const signedIn = Boolean(window.HaruAccount?.getState()?.user);
+  const userId = window.HaruAccount?.getState()?.user?.id ?? null;
+  const signedIn = userId !== null;
   const deviceLabel = signedIn ? '이 기기에 보관' : '브라우저 보관';
   const daily = byId('daily-view');
   const fields = Array.from(daily.querySelectorAll('[data-field]'));
@@ -29,7 +30,7 @@
   const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
   const defaultFoot = signedIn ? '기록은 이 기기에 먼저 저장되고 계정과 동기화됩니다.' :
     '기록은 이 브라우저에 자동 저장됩니다.';
-  let selected = data.today();
+  let selected = initialDay();
   let month = selected.slice(0, 7);
   let view = 'daily';
   let dirty = false;
@@ -38,6 +39,23 @@
   const inlineError = document.createElement('p');
   inlineError.className = 'save-line error';
   inlineError.setAttribute('role', 'alert');
+
+  function initialDay() {
+    try {
+      const saved = history.state?.harugyeolDay;
+      if (saved?.userId === userId) return data.shift(saved.date, 0);
+    } catch { /* An invalid date or unavailable history falls back to today. */ }
+    return data.today();
+  }
+
+  function rememberDay() {
+    try {
+      const state = history.state;
+      const saved = state?.harugyeolDay;
+      if (saved?.date === selected && saved.userId === userId) return;
+      history.replaceState({...state, harugyeolDay: {date: selected, userId}}, '');
+    } catch { /* Some embedded viewers restrict changes to the history entry. */ }
+  }
 
   function icon(name) {
     const span = document.createElement('span');
@@ -319,6 +337,7 @@
     byId('save-line').textContent = '';
     drawCalendar();
     drawMonthPreview();
+    rememberDay();
   }
 
   function openDate(date) {
@@ -468,6 +487,8 @@
   });
   window.addEventListener('harugyeol:records-imported', () => refreshSafely(null, true, false));
   window.addEventListener('harugyeol:cache-restored', () => refreshSafely(null, true));
+  // Closing Settings can return to a history entry from before an imported day was opened.
+  window.addEventListener('hashchange', rememberDay);
 
   window.decorateIcons();
   try {
