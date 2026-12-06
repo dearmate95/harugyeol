@@ -1,0 +1,13 @@
+{
+  "name": "harugyeol",
+  "private": true,
+  "version": "1.0.0",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "dependencies": {
+    "@netlify/blobs": "11.1.12",
+    "@netlify/database": "2.0.4",
+    "web-push": "4.0.0"
+  }
+}

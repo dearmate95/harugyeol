@@ -1,5 +1,16 @@
 "$schema" = "https://open-api.netlify.com/netlify.schema.json"
 
 [build]
-  command = "python3 src/build.py && mkdir -p dist && cp '하루결.html' dist/index.html"
+  command = "python3 src/build.py && mkdir -p dist && cp -R pwa/. dist/ && cp '하루결.html' dist/index.html"
   publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[functions]
+  node_bundler = "esbuild"
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
