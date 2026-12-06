@@ -185,6 +185,8 @@
     for (const [date, group] of activities) {
       if (!days.has(date)) { eventOnly.add(dayPrefix + date); days.set(date, data.normalize()); }
       group.events.sort((a, b) => {
+        const byTime = data.compareEventTimes(a.event.time, b.event.time);
+        if (byTime !== 0) return byTime;
         if (a.order == null && b.order == null) return a.row - b.row;
         if (a.order == null) return 1;
         if (b.order == null) return -1;

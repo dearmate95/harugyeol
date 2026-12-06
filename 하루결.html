@@ -804,7 +804,7 @@ h1,h2,h3,p{margin:0}button svg,[data-icon] svg{display:block;width:100%;height:1
         </section>
         <section class="paper">
           <div class="section-head"><div class="heading-line"><span class="glyph" data-icon="clock"></span><h2>시간 기록</h2></div><button id="add-event" class="quiet"><span data-icon="plus"></span>활동 추가</button></div>
-          <p class="section-note">실제로 시간을 쓴 일부터 한 줄씩 적어 보세요.</p>
+          <p class="section-note">활동을 한 줄씩 적어 보세요. 시간을 입력하면 이른 시각부터 정렬돼요.</p>
           <div id="events"></div>
         </section>
         <section class="paper reflection">
@@ -2036,6 +2036,11 @@ window.validAccountManifest = validManifest;
     return String(numeric);
   }
 
+  function compareEventTimes(left, right) {
+    // Valid times are zero-padded HH:MM. Untimed activities follow 23:59.
+    return (left || '24:00').localeCompare(right || '24:00');
+  }
+
   function normalize(raw = {}) {
     const entry = {};
     for (const field of textFields) entry[field] = textValue(raw[field]);
@@ -2052,6 +2057,7 @@ window.validAccountManifest = validManifest;
         const text = textValue(item.text);
         if (time || text.trim()) entry.events.push({ time, text });
       }
+      entry.events.sort((a, b) => compareEventTimes(a.time, b.time));
     }
     return entry;
   }
@@ -2143,7 +2149,7 @@ window.validAccountManifest = validManifest;
 
   globalThis.DiaryData = Object.freeze({
     today, shift, week, reviewWeek, monthDays, shiftMonth, reviewMonth,
-    get, put, dates, normalize, hasContent, summaryMonth, summaryWeek
+    get, put, dates, normalize, compareEventTimes, hasContent, summaryMonth, summaryWeek
   });
 })();
 
@@ -4336,12 +4342,27 @@ window.validAccountManifest = validManifest;
     });
   }
 
+  function positionEventByTime(input) {
+    const row = input.closest('.event-row');
+    const previous = row.previousElementSibling;
+    const compare = other => data.compareEventTimes(other.querySelector('[type=time]').value, input.value);
+    // Move the neighbors so the native time picker keeps its focus and active segment.
+    while (row.previousElementSibling && compare(row.previousElementSibling) > 0) {
+      row.after(row.previousElementSibling);
+    }
+    while (row.nextElementSibling && compare(row.nextElementSibling) < 0) {
+      row.before(row.nextElementSibling);
+    }
+    if (row.previousElementSibling !== previous) refreshEventLabels();
+  }
+
   function appendEvent(item = {}) {
     const row = document.createElement('div');
     row.className = 'event-row';
     const time = document.createElement('input');
     time.type = 'time';
     time.value = item.time || '';
+    time.addEventListener('change', onDiaryInput);
     const activity = document.createElement('input');
     activity.type = 'text';
     activity.placeholder = '무엇을 했나요?';
@@ -4467,7 +4488,7 @@ window.validAccountManifest = validManifest;
     if (daily.querySelector('input:invalid')) {
       throw new RangeError('일간 기록에서 입력 오류를 고친 뒤 다시 내보내 주세요.');
     }
-    return {date: selected, entry: readForm()};
+    return {date: selected, entry: data.normalize(readForm())};
   };
 
   function loadDay(entry) {
@@ -4537,12 +4558,14 @@ window.validAccountManifest = validManifest;
     window.scrollTo({top: 0, behavior: 'instant'});
   };
 
-  daily.addEventListener('input', event => {
+  function onDiaryInput(event) {
     if (!event.target.matches('[data-field], .event-row input')) return;
+    if (event.target.type === 'time') positionEventByTime(event.target);
     lastEdited = event.target;
     dirty = true;
     save();
-  });
+  }
+  daily.addEventListener('input', onDiaryInput);
   byId('example-toggle').addEventListener('click', () => setExample(byId('scene-example').hidden));
   byId('add-event').addEventListener('click', () => {
     const input = appendEvent();
@@ -4965,7 +4988,7 @@ window.validAccountManifest = validManifest;
         ['일간 기록', '수면 시간', '선택', '7.5', '시간 단위로 0부터 24까지 입력하세요. 7시간 30분은 7.5입니다.'],
         ['일간 기록', '걸음 수', '선택', '3200', '0 이상의 정수를 입력하세요. 수면과 걸음 수 모두 빈칸은 미입력, 0은 실제 측정값입니다.'],
         ['시간 기록', '날짜', '필수', '2026-12-07', '활동 한 건에 한 행을 쓰세요. 같은 날짜에 여러 행을 입력할 수 있어요.'],
-        ['시간 기록', '순서', '선택', '1', '1부터 시작하는 정수를 같은 날에 겹치지 않게 쓰세요. 빈칸인 활동은 번호가 있는 활동 뒤에 입력 순서대로 들어갑니다.'],
+        ['시간 기록', '순서', '선택', '1', '활동은 이른 시각부터 정렬되고, 시간이 없는 활동은 맨 아래에 표시됩니다. 같은 시각끼리는 순서 번호를 따르고, 번호가 없으면 그 뒤에 행 순서대로 표시됩니다. 번호는 같은 날에 겹치지 않는 1 이상의 정수를 쓰세요.'],
         ['시간 기록', '시간 · 활동', '선택', '09:10  /  도서관까지 걷기', '시간과 활동 중 하나 이상을 입력하세요. 시간은 24시간제로 시·분까지 씁니다. 일간 기록이 없는 날짜도 작성할 수 있어요.'],
         ['주간 회고', '시작일', '필수', '2026-12-07', '회고하는 주의 월요일 날짜를 입력하세요.'],
         ['주간 회고', '종료일', '선택', '2026-12-13', '입력하는 경우 같은 주 일요일 날짜를 쓰세요.'],
@@ -5656,6 +5679,8 @@ window.validAccountManifest = validManifest;
     for (const [date, group] of activities) {
       if (!days.has(date)) { eventOnly.add(dayPrefix + date); days.set(date, data.normalize()); }
       group.events.sort((a, b) => {
+        const byTime = data.compareEventTimes(a.event.time, b.event.time);
+        if (byTime !== 0) return byTime;
         if (a.order == null && b.order == null) return a.row - b.row;
         if (a.order == null) return 1;
         if (b.order == null) return -1;
@@ -6356,7 +6381,7 @@ window.validAccountManifest = validManifest;
 
   function showPolicy() {
     byId('import-xlsx-policy').textContent = mode.value === 'replace'
-      ? '겹치는 날짜는 파일에 값이 있는 칸만 바꿔요. 0은 입력한 값이고, 빈칸은 기존 값을 유지해요. 시간 기록이 있는 날짜는 그날 활동 목록 전체를 파일 순서대로 바꿔요. 회고는 파일에 메모가 있을 때만 바꿔요.'
+      ? '겹치는 날짜는 파일에 값이 있는 칸만 바꿔요. 0은 입력한 값이고, 빈칸은 기존 값을 유지해요. 파일에 시간 기록이 있으면 그날 활동 목록 전체를 바꾸고 이른 시각부터 정렬해요. 회고는 파일에 메모가 있을 때만 바꿔요.'
       : '내용이 겹치는 날짜의 일기와 시간 기록, 같은 기간의 회고는 각각 기존 기록을 유지해요. 새 날짜와 새 회고만 가져와요.';
   }
 

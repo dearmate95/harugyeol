@@ -88,6 +88,11 @@
     return String(numeric);
   }
 
+  function compareEventTimes(left, right) {
+    // Valid times are zero-padded HH:MM. Untimed activities follow 23:59.
+    return (left || '24:00').localeCompare(right || '24:00');
+  }
+
   function normalize(raw = {}) {
     const entry = {};
     for (const field of textFields) entry[field] = textValue(raw[field]);
@@ -104,6 +109,7 @@
         const text = textValue(item.text);
         if (time || text.trim()) entry.events.push({ time, text });
       }
+      entry.events.sort((a, b) => compareEventTimes(a.time, b.time));
     }
     return entry;
   }
@@ -195,6 +201,6 @@
 
   globalThis.DiaryData = Object.freeze({
     today, shift, week, reviewWeek, monthDays, shiftMonth, reviewMonth,
-    get, put, dates, normalize, hasContent, summaryMonth, summaryWeek
+    get, put, dates, normalize, compareEventTimes, hasContent, summaryMonth, summaryWeek
   });
 })();

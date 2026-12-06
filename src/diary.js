@@ -154,12 +154,27 @@
     });
   }
 
+  function positionEventByTime(input) {
+    const row = input.closest('.event-row');
+    const previous = row.previousElementSibling;
+    const compare = other => data.compareEventTimes(other.querySelector('[type=time]').value, input.value);
+    // Move the neighbors so the native time picker keeps its focus and active segment.
+    while (row.previousElementSibling && compare(row.previousElementSibling) > 0) {
+      row.after(row.previousElementSibling);
+    }
+    while (row.nextElementSibling && compare(row.nextElementSibling) < 0) {
+      row.before(row.nextElementSibling);
+    }
+    if (row.previousElementSibling !== previous) refreshEventLabels();
+  }
+
   function appendEvent(item = {}) {
     const row = document.createElement('div');
     row.className = 'event-row';
     const time = document.createElement('input');
     time.type = 'time';
     time.value = item.time || '';
+    time.addEventListener('change', onDiaryInput);
     const activity = document.createElement('input');
     activity.type = 'text';
     activity.placeholder = '무엇을 했나요?';
@@ -285,7 +300,7 @@
     if (daily.querySelector('input:invalid')) {
       throw new RangeError('일간 기록에서 입력 오류를 고친 뒤 다시 내보내 주세요.');
     }
-    return {date: selected, entry: readForm()};
+    return {date: selected, entry: data.normalize(readForm())};
   };
 
   function loadDay(entry) {
@@ -355,12 +370,14 @@
     window.scrollTo({top: 0, behavior: 'instant'});
   };
 
-  daily.addEventListener('input', event => {
+  function onDiaryInput(event) {
     if (!event.target.matches('[data-field], .event-row input')) return;
+    if (event.target.type === 'time') positionEventByTime(event.target);
     lastEdited = event.target;
     dirty = true;
     save();
-  });
+  }
+  daily.addEventListener('input', onDiaryInput);
   byId('example-toggle').addEventListener('click', () => setExample(byId('scene-example').hidden));
   byId('add-event').addEventListener('click', () => {
     const input = appendEvent();
