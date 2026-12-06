@@ -169,6 +169,22 @@
     return {plan: result.plan};
   }
 
+  function includeExpansion(local, expansion) {
+    const range = local.range || expansion.range;
+    if (!expansion.groups.length) {
+      // A calendar phrase that only the model recognized needs no activity filter.
+      return {...local, range, groups: local.range ? local.groups : []};
+    }
+    const groups = local.groups.map(terms => new Set(terms));
+    for (const terms of expansion.groups) {
+      const synonyms = terms.map(term => term.normalize('NFKC').toLowerCase().trim());
+      const related = groups.find(group => synonyms.some(term => group.has(term)));
+      if (related) synonyms.forEach(term => related.add(term));
+      else groups.push(new Set(synonyms));
+    }
+    return {...local, range, groups: groups.map(group => [...group])};
+  }
+
   form.addEventListener('submit', async event => {
     event.preventDefault();
     const text = query.value.trim();
@@ -198,7 +214,7 @@
         if (!active(token)) return;
         if (result.accountChanged) { reply.textContent = '계정 연결이 바뀌었어요. 로그인 상태를 확인한 뒤 다시 찾아 주세요.'; return; }
         if (result.plan && (result.plan.groups.length || result.plan.range)) {
-          plan = {range: plan.range || result.plan.range, groups: result.plan.groups};
+          plan = includeExpansion(plan, result.plan);
           source = 'OpenAI가 해석한 검색어로 기기에서 찾은 기록';
         } else if (result.notice) source = result.notice + ' 기기에서 검색했어요.';
       }

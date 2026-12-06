@@ -9,12 +9,50 @@
     ['비', '빗소리', '빗방울', '우산', '소나기'],
     ['긴장', '떨렸', '떨리', '초조'],
     ['피곤', '피로', '지친', '지쳤'],
-    ['공연', '콘서트', '연주회', '공연장']
+    ['공연', '콘서트', '연주회', '공연장', '뮤지컬', '연극'],
+    ['책읽기', '독서'],
+    ['달리기', '조깅', '러닝'],
+    ['자전거타기', '라이딩', '사이클링']
   ];
+  // Keep the object with the verb: 영화 관람 and 공연 관람 describe different activities.
+  const past = '(?:다|던|어(?:요)?|지|는데|습니다)?';
+  const hada = '(?:하(?:기|러|다|고|는|던|며)|한|함|했' + past + '|해(?:서|요)?)?';
+  const viewing = '(?:(?:관람|시청|구경|직관)' + hada + '|보(?:기|고|러|는|던|다|며)|본|봐|(?:봤|보았)' + past + ')';
+  const viewingArt = '(?:감상' + hada + '|' + viewing + ')';
+  const activityEnd = '(?:\\s*(?:다녀온|다녀왔다|갔' + past + '|왔' + past + '|간|온))?(?:날|을|를|은|는|도)?(?=$|[^가-힣])';
+  function activity(name, object, verb) {
+    const pattern = new RegExp('(?:' + object + ')(?:을|를)?\\s*(?:' + verb + ')' + activityEnd, 'g');
+    return {name, pattern};
+  }
+  const activities = [
+    activity('공연관람', '공연|콘서트|연주회|뮤지컬|연극', viewingArt),
+    activity('영화관람', '영화', viewingArt),
+    activity('전시관람', '전시회|전시', viewingArt),
+    activity('책읽기', '책|도서', '읽(?:기|는|다|고|으며|은|던|었' + past + ')'),
+    activity('음악감상', '음악|노래', '듣(?:기|는|다|고|던)|들(?:은|으며|었' + past + ')|감상' + hada),
+    activity('자전거타기', '자전거', '타(?:기|는|다|고|던|며)|탄|탔' + past),
+    activity('장보기', '(?<![가-힣])장', '보(?:기|러|고|는)|본|봤' + past)
+  ];
+  const otherViewing = new RegExp('([가-힣]{2,24}?)(?:을|를)?\\s*(?:(?:경기|시합)(?:를|을)?\\s*)?' +
+    viewing + activityEnd, 'g');
+  const lexicalViewing = new Set('미리 다시 찾아 알아 둘러 살펴 들여다 눈여겨 되돌아 돌아 돌이켜 내다'.split(' '));
+  const generalViewing = /^(?:(?:관람|감상|시청|구경|직관)(?:하기|하다)?|보(?:기|는|고|러|다)|본|봤다|봐)$/;
   const fields = ['scene', 'work', 'breath', 'brain', 'body', 'discovery', 'why', 'question', 'experiment'];
 
   function fold(text) {
     return text.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
+  }
+
+  function activityText(text, topics) {
+    for (const {name, pattern} of activities) text = text.replace(pattern, ' ' + name + ' ');
+    return text.replace(otherViewing, (whole, subject) => {
+      // Leave lexical compounds such as 미리보기 intact. A two-syllable noun
+      // remains useful on its own for searches such as 농구보기 or 야구를 본 날.
+      if (lexicalViewing.has(subject)) return whole.replace(/\s+보기$/, '보기');
+      if (subject.length === 2 && /[을를]$/.test(subject)) return whole;
+      if (topics) topics.add(subject);
+      return ' ' + subject + '관람 ';
+    }).trim();
   }
 
   function wordRoot(word) {
@@ -27,8 +65,10 @@
       .replace(/(?:무엇을|뭐를|뭘|뭐)\s*했(?:더라|는지|을까|나요|었지|었어|지|어|나)?(?=$|[^가-힣])/g, ' ')
       .replace(/(?:무슨|어떤)\s*일이\s*있었(?:는지|더라|나요|을까|지|어|나)?(?=$|[^가-힣])/g, ' ')
       .replace(/(비|눈)(?:가|이)?\s+(?:오는|오던|왔던|온|내린|내리던)(?=$|[^가-힣])/g, '$1');
-    const terms = new Set((query.match(/[\p{L}\p{N}]+/gu) || [])
+    const topics = new Set();
+    const terms = new Set((activityText(query, topics).match(/[\p{L}\p{N}]+/gu) || [])
       .filter(word => !ignored.has(word)).map(wordRoot).filter(word => word && !ignored.has(word)));
+    for (const topic of topics) terms.add(topic);
     return [...terms].map(term => localExpressions.find(group => group.includes(term)) || [term]);
   }
 
@@ -162,7 +202,12 @@
 
   function rank(dates, plan, read = data.get) {
     const results = [];
-    const groups = plan.groups.map(group => group.map(fold).filter(Boolean)).filter(group => group.length);
+    let groups = plan.groups.map(group => group.map(term => activityText(fold(term))).filter(Boolean)).filter(group => group.length);
+    // The query or the AI may supply 관람 as a separate concept or as an alias.
+    // Alone it cannot establish that a diary mentions the requested subject.
+    if (groups.some(group => group.some(term => !generalViewing.test(wordRoot(term))))) {
+      groups = groups.map(group => group.filter(term => !generalViewing.test(wordRoot(term)))).filter(group => group.length);
+    }
     if (!plan.range && !groups.length) return results;
     for (const date of dates) {
       if (!inRange(date, plan.range)) continue;
@@ -173,10 +218,14 @@
       let excerpt = lines[0];
       for (const line of lines) {
         const text = fold(line);
+        const normalized = activityText(text);
+        const compact = normalized.replace(/\s+/g, '');
         const roots = new Set((text.match(/[\p{L}\p{N}]+/gu) || []).map(wordRoot));
         let hits = 0;
         groups.forEach((group, i) => {
-          if (group.some(term => term.length === 1 ? roots.has(term) : text.includes(term))) {
+          if (group.some(term => term.length === 1 ? roots.has(term) :
+            text.includes(term) || normalized.includes(term) ||
+            (/^[가-힣 ]{3,}$/.test(term) && compact.includes(term.replace(/ /g, ''))))) {
             matched.add(i);
             hits++;
           }

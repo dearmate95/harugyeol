@@ -15,6 +15,8 @@ const instructions = [
   '연도 생략 시 기준일의 연도를 사용한다. 기간을 특정하지 않은 상황은 두 날짜 모두 빈 문자열이다.',
   '순수 날짜 검색은 groups를 빈 배열로 둔다. 상황 검색은 중요한 개념별로 최대 5개 그룹을 만든다.',
   '각 그룹에는 원래 단어와 실제 한국어 일기에서 나타날 관련 표현·어간을 총 1~6개 넣는다.',
+  '붙여 쓴 말도 활동의 대상을 보존한다. 예를 들어 공연보기는 공연·콘서트·연주회처럼 한 그룹으로 찾는다.',
+  '특정 대상이 있는 검색에서 보기·하다·관람처럼 다른 활동에도 쓰이는 동작만으로 별도 그룹을 만들지 않는다.',
   '예를 들어 발표 때문에 떨린 날은 발표·프레젠테이션·무대, 긴장·떨렸·손에 땀처럼 두 그룹으로 나눈다.',
   '기록, 그날, 일기와 같은 일반 단어는 생략한다. 각 표현은 32자 이내다.',
 ].join(' ');
@@ -31,7 +33,7 @@ export async function reserveSearch(userId, db = siteDatabase()) {
   try {
     await client.query('BEGIN');
     // Lock the site counter first so concurrent users cannot overspend or partially use a quota.
-    for (const [scope, limit] of [['site', 100], ['user:' + userId, 10]]) {
+    for (const [scope, limit] of [['site', 1000], ['user:' + userId, 100]]) {
       const result = await client.query(`
         INSERT INTO diary_search_usage (scope, usage_day, calls)
         VALUES ($1, (now() AT TIME ZONE 'Asia/Seoul')::date, 1)
@@ -100,7 +102,7 @@ export async function handleRecordSearch(request, {getUser, getKey = apiKey, res
       headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + key},
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(45000)]),
       body: JSON.stringify({
-        model, reasoning: {effort: 'high'}, store: false, max_output_tokens: 2200,
+        model, reasoning: {effort: 'medium'}, store: false, max_output_tokens: 2200,
         instructions, input: JSON.stringify({query: body.query.trim(), today: body.today}),
         text: {format: {type: 'json_schema', name: 'diary_search', strict: true, schema}},
       }),
