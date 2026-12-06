@@ -13,13 +13,18 @@
       refresh();
     }
   }
+  function isSettingsRoute() {
+    return location.hash === '#settings' || location.hash === '#settings/import';
+  }
   function followRoute() {
-    if (location.hash === '#settings') openSettings();
-    else if (dialog.open) dialog.close();
+    if (isSettingsRoute()) {
+      openSettings();
+      if (location.hash === '#settings/import') byId('import-xlsx-title').focus();
+    } else if (dialog.open) dialog.close();
   }
   openButton.hidden = false;
   openButton.addEventListener('click', () => {
-    if (isWebPage && location.hash !== '#settings') {
+    if (isWebPage && !isSettingsRoute()) {
       try { history.pushState({...history.state, harugyeolSettings: true}, '', '#settings'); }
       catch { /* Some embedded viewers restrict history. The dialog still works. */ }
     }
@@ -27,7 +32,7 @@
   });
   byId('app-settings-close').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => {
-    if (dialog.open || location.hash !== '#settings') return;
+    if (dialog.open || !isSettingsRoute()) return;
     if (history.state?.harugyeolSettings) history.back();
     else {
       const url = new URL(location.href);

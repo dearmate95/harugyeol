@@ -35,7 +35,8 @@ def build():
     scripts.extend(read(name) for name in (
         "account-baseline.js", "account-storage.js", "account-merge.js",
         "diary-data.js", "icons.js", "reflection-prompt.js", "weekly.js", "photo-library.js", "references.js",
-        "account-sync.js", "diary.js", "diary-workbook.js", "diary-export.js", "app-settings.js", "account-ui.js",
+        "account-sync.js", "diary.js", "diary-workbook.js", "diary-sheet-layout.js", "diary-export.js",
+        "xlsx-reader.js", "diary-import-data.js", "diary-import.js", "app-settings.js", "account-ui.js", "diary-import-ui.js",
     ))
     html = read("diary.template.html").replace("/* DIARY_STYLES */", "\n".join(styles))
     html = html.replace("<!-- DIARY_SCRIPTS -->", "\n".join("<script>\n" + js + "\n</script>" for js in scripts))

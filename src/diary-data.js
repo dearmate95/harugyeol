@@ -195,6 +195,6 @@
 
   globalThis.DiaryData = Object.freeze({
     today, shift, week, reviewWeek, monthDays, shiftMonth, reviewMonth,
-    get, put, dates, hasContent, summaryMonth, summaryWeek
+    get, put, dates, normalize, hasContent, summaryMonth, summaryWeek
   });
 })();

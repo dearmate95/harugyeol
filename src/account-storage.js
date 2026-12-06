@@ -23,6 +23,15 @@
     const root = userId == null ? guest.root : 'harugyeol.account/' + encodeURIComponent(userId) + '/';
     if (bound && root !== active.root) throw new Error('계정을 전환하려면 하루결을 다시 열어 주세요.');
     if (!bound && userId != null) active = {root, generation: currentGeneration(root), guest: false};
+    if (!bound) {
+      const scope = active;
+      try {
+        // Reclaim an unpublished stage left by a terminated browser process.
+        if (keysWithPrefix(generationBase(scope) + 'record-stage/').length) {
+          withScopeLock(scope, () => cleanStages(scope)).catch(() => {});
+        }
+      } catch { /* Guest mode may have only IndexedDB available. */ }
+    }
     bound = true;
   }
 
@@ -39,10 +48,52 @@
     return keys;
   }
 
-  function recordKeys(scope) {
+  // A whole import becomes visible with one localStorage.setItem. If a tab is
+  // closed before the legacy per-record keys are materialized, this published
+  // journal remains authoritative. Later edits override its entries individually.
+  let cachedBatchBase, cachedBatch;
+  function recordBatch(scope) {
+    const base = generationBase(scope);
+    for (;;) {
+      const id = localStorage.getItem(base + 'record-batch');
+      if (id === null) return null;
+      if (cachedBatchBase === base && cachedBatch?.id === id) return cachedBatch;
+      const raw = localStorage.getItem(base + 'record-stage/' + id);
+      if (raw !== null) {
+        cachedBatch = {id, values: JSON.parse(raw)};
+        cachedBatchBase = base;
+        return cachedBatch;
+      }
+      if (localStorage.getItem(base + 'record-batch') === id) throw changed();
+    }
+  }
+
+  function editPrefix(scope, batch) {
+    return generationBase(scope) + 'record-edit/' + batch.id + '/';
+  }
+
+  function readRecord(scope, key, batch) {
+    if (batch && Object.hasOwn(batch.values, key)) {
+      const edit = localStorage.getItem(editPrefix(scope, batch) + key);
+      return edit === null ? batch.values[key] : JSON.parse(edit);
+    }
+    return localStorage.getItem(recordPrefix(scope) + key);
+  }
+
+  function currentRecord(scope, key) {
+    for (;;) {
+      const batch = recordBatch(scope);
+      const value = readRecord(scope, key, batch);
+      if (localStorage.getItem(generationBase(scope) + 'record-batch') === (batch?.id ?? null)) return value;
+    }
+  }
+
+  function recordKeys(scope, batch = recordBatch(scope)) {
     assertCurrent(scope);
     const prefix = recordPrefix(scope);
-    return keysWithPrefix(prefix).map(key => key.slice(prefix.length)).filter(key => keyPattern.test(key)).sort();
+    const keys = keysWithPrefix(prefix).map(key => key.slice(prefix.length)).filter(key => keyPattern.test(key));
+    if (!batch) return keys.sort();
+    return [...new Set(keys.concat(Object.keys(batch.values)))].filter(key => readRecord(scope, key, batch) !== null).sort();
   }
 
   function emptyStamp(scope) { return scope.guest || scope.generation === 'initial' ? '0' : scope.generation + ':0'; }
@@ -97,16 +148,24 @@
     if (!keyPattern.test(key)) throw new TypeError('저장할 기록의 날짜를 확인해 주세요.');
     const scope = active;
     assertCurrent(scope);
-    const physical = recordPrefix(scope) + key;
-    if (localStorage.getItem(physical) === value) return;
+    if (currentRecord(scope, key) === value) return;
     let marker;
     try { marker = beginWrite(scope); }
     catch (error) {
       if (!scope.guest || error.name !== 'QuotaExceededError') throw error;
+      if (Number(localStorage.getItem(generationBase(scope) + 'fence')) > Date.now()) throw changed();
     }
     try {
-      if (value === null) localStorage.removeItem(physical);
-      else localStorage.setItem(physical, value);
+      const batch = recordBatch(scope);
+      if (batch && Object.hasOwn(batch.values, key)) {
+        const edit = editPrefix(scope, batch) + key;
+        if (value === batch.values[key]) localStorage.removeItem(edit);
+        else localStorage.setItem(edit, JSON.stringify(value));
+      } else {
+        const physical = recordPrefix(scope) + key;
+        if (value === null) localStorage.removeItem(physical);
+        else localStorage.setItem(physical, value);
+      }
     } finally { marker?.finish(); }
   }
 
@@ -114,7 +173,7 @@
     keys: () => recordKeys(active),
     getItem(key) {
       assertCurrent(active);
-      return keyPattern.test(key) ? localStorage.getItem(recordPrefix(active) + key) : null;
+      return keyPattern.test(key) ? currentRecord(active, key) : null;
     },
     setItem: (key, value) => writeRecord(key, String(value)),
     removeItem: key => writeRecord(key, null)
@@ -122,6 +181,12 @@
 
   function logicalKey(physical) {
     if (typeof physical !== 'string') return null;
+    if (physical.startsWith(generationBase(active) + 'record-edit/')) {
+      const batch = recordBatch(active);
+      if (!batch || !physical.startsWith(editPrefix(active, batch))) return null;
+      const key = physical.slice(editPrefix(active, batch).length);
+      return keyPattern.test(key) ? key : null;
+    }
     const prefix = recordPrefix(active);
     const key = physical.startsWith(prefix) ? physical.slice(prefix.length) : '';
     return keyPattern.test(key) ? key : null;
@@ -192,7 +257,8 @@
     const before = state(scope).stamp;
     assertStable(scope, before);
     const saved = {};
-    for (const key of recordKeys(scope)) saved[key] = localStorage.getItem(recordPrefix(scope) + key);
+    const batch = recordBatch(scope);
+    for (const key of recordKeys(scope, batch)) saved[key] = readRecord(scope, key, batch);
     const {folders, photoMetadata, photos} = await window.PhotoLibrary.exportRaw(photoName(scope));
     const chunks = new Map();
     const originals = [];
@@ -294,6 +360,10 @@
         active = next;
       } finally { localStorage.removeItem(base + 'fence'); }
     };
+    return withScopeLock(scope, change);
+  }
+
+  function withScopeLock(scope, change) {
     if (navigator.locks) return navigator.locks.request(scope.root + 'swap', change);
     // Older WebViews still serialize read-write transactions in one object store
     // across tabs. This DB contains only a lock store, never records or images.
@@ -304,15 +374,124 @@
       open.onsuccess = () => {
         const db = open.result;
         const tx = db.transaction('locks', 'readwrite');
-        let failure;
+        let failure, value;
         tx.objectStore('locks').get(scope.root).onsuccess = () => {
-          try { change(); } catch (error) { failure = error; tx.abort(); }
+          try { value = change(); } catch (error) { failure = error; tx.abort(); }
         };
-        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.oncomplete = () => { db.close(); resolve(value); };
         tx.onabort = () => { db.close(); reject(failure || tx.error); };
       };
     });
   }
+
+  function staleImport() {
+    return new DOMException('기록이 바뀌었어요. 가져올 내용을 다시 확인해 주세요.', 'StaleImportError');
+  }
+
+  function isImportKey(key) {
+    if (typeof key !== 'string' || !keyPattern.test(key)) return false;
+    if (key.startsWith('harugyeol.monthly-note.')) return true;
+    const day = key.slice(-10);
+    const date = new Date(day + 'T00:00:00Z');
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === day;
+  }
+
+  function cleanStages(scope) {
+    const base = generationBase(scope);
+    const current = localStorage.getItem(base + 'record-batch');
+    const prefix = base + 'record-stage/';
+    for (const key of keysWithPrefix(prefix)) {
+      if (key.slice(prefix.length) !== current) localStorage.removeItem(key);
+    }
+  }
+
+  async function commitRecords(changes, expected, guard) {
+    const scope = active;
+    if (!(changes instanceof Map) || !(expected instanceof Map)) throw new TypeError('가져올 기록을 확인해 주세요.');
+    const writes = new Map(changes);
+    const compared = new Map(expected);
+    for (const [key, value] of compared) {
+      if (!isImportKey(key) || (value !== null && typeof value !== 'string')) {
+        throw new TypeError('비교할 기록을 확인해 주세요.');
+      }
+    }
+    for (const [key, value] of writes) {
+      if (!compared.has(key) || typeof value !== 'string') throw new TypeError('가져올 기록을 확인해 주세요.');
+    }
+    const base = generationBase(scope);
+    const count = await withScopeLock(scope, () => {
+      if (scope !== active || (!scope.guest && currentGeneration(scope.root) !== scope.generation)) throw staleImport();
+      cleanStages(scope);
+      const fence = base + 'fence';
+      if (Number(localStorage.getItem(fence)) > Date.now()) throw staleImport();
+      const until = String(Date.now() + markerLifetime);
+      localStorage.setItem(fence, until);
+      const marker = base + 'writing/' + token();
+      try {
+        if (liveMarkers(base)) throw staleImport();
+        const previous = recordBatch(scope);
+        for (const [key, value] of compared) {
+          if (readRecord(scope, key, previous) !== value) throw staleImport();
+        }
+        const changedKeys = [...writes.keys()].filter(key => writes.get(key) !== compared.get(key));
+        if (guard?.() === false) throw staleImport();
+        if (!changedKeys.length) return 0;
+        const values = Object.create(null);
+        if (previous) {
+          for (const key of Object.keys(previous.values)) values[key] = readRecord(scope, key, previous);
+        }
+        for (const key of changedKeys) values[key] = writes.get(key);
+        const id = token();
+        const stageKey = base + 'record-stage/' + id;
+        const batchKey = base + 'record-batch';
+        const stampKey = base + 'stamp';
+        const oldStamp = localStorage.getItem(stampKey);
+        localStorage.setItem(marker, until);
+        localStorage.setItem(stageKey, JSON.stringify(values));
+        try {
+          localStorage.setItem(stampKey, newStamp(scope));
+          // Atomic publication. The pointer is small even for a multi-year import.
+          localStorage.setItem(batchKey, id);
+        } catch (error) {
+          localStorage.removeItem(stageKey);
+          if (oldStamp === null) localStorage.removeItem(stampKey);
+          else localStorage.setItem(stampKey, oldStamp);
+          throw error;
+        }
+        try {
+          // All earlier per-entry overrides are incorporated above. Compact into
+          // the existing representation while the published journal masks every
+          // affected physical key. An interrupted compaction needs no rollback.
+          if (previous) localStorage.removeItem(base + 'record-stage/' + previous.id);
+          for (const key of keysWithPrefix(base + 'record-edit/')) localStorage.removeItem(key);
+          const prefix = recordPrefix(scope);
+          for (const [key, value] of Object.entries(values)) {
+            if (Date.now() >= Number(until) - 1000) return changedKeys.length;
+            if (value === null) localStorage.removeItem(prefix + key);
+            else localStorage.setItem(prefix + key, value);
+          }
+          localStorage.removeItem(batchKey);
+          localStorage.removeItem(stageKey);
+        } catch { /* Reads and edits continue directly against the published journal. */ }
+        return changedKeys.length;
+      } finally {
+        localStorage.removeItem(marker);
+        localStorage.removeItem(fence);
+      }
+    });
+    if (count) {
+      window.dispatchEvent(new Event('harugyeol:data-change'));
+      window.dispatchEvent(new Event('harugyeol:records-imported'));
+    }
+    return count;
+  }
+
+  window.addEventListener('storage', event => {
+    // Publish emits one notification. Removing the journal only compacts data.
+    if (event.newValue !== null && event.key === generationBase(active) + 'record-batch') {
+      window.dispatchEvent(new Event('harugyeol:records-imported'));
+    }
+  });
 
   async function restore(data, readChunk, {revision, expectedStamp, dirty = false, replaceDirty = false, discardReplaced = false}) {
     const scope = requireAccount();
@@ -366,7 +545,7 @@
     return true;
   }
 
-  window.AccountStorage = Object.freeze({bind, records, logicalKey, photoMutation, preparePhotos, snapshot, restore, hasGuestData,
+  window.AccountStorage = Object.freeze({bind, records, logicalKey, commitRecords, photoMutation, preparePhotos, snapshot, restore, hasGuestData,
     status: () => state(active), photoDatabaseName: () => { assertCurrent(active); return photoName(active); },
     markSynced, clearCleanCache});
 })();

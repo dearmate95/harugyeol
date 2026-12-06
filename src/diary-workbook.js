@@ -13,22 +13,27 @@
   const utf8 = new TextEncoder();
 
   const styles = declaration + `<styleSheet xmlns="${spreadsheet}">
-    <numFmts count="1"><numFmt numFmtId="164" formatCode="yyyy-mm-dd"/></numFmts>
+    <numFmts count="3"><numFmt numFmtId="164" formatCode="yyyy-mm-dd"/><numFmt numFmtId="165" formatCode="yyyy-mm"/><numFmt numFmtId="166" formatCode="hh:mm"/></numFmts>
     <fonts count="2">
       <font><sz val="11"/><name val="맑은 고딕"/></font>
       <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="맑은 고딕"/></font>
     </fonts>
-    <fills count="3">
+    <fills count="4">
       <fill><patternFill patternType="none"/></fill>
       <fill><patternFill patternType="gray125"/></fill>
       <fill><patternFill patternType="solid"><fgColor rgb="FF314D3E"/><bgColor indexed="64"/></patternFill></fill>
+      <fill><patternFill patternType="solid"><fgColor rgb="FF616968"/><bgColor indexed="64"/></patternFill></fill>
     </fills>
     <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
     <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-    <cellXfs count="3">
+    <cellXfs count="7">
       <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
       <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
       <xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top"/></xf>
+      <xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
+      <xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
+      <xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
+      <xf numFmtId="0" fontId="1" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
     </cellXfs>
     <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
   </styleSheet>`;
@@ -60,7 +65,7 @@
     return segments.map(text => `<r>${textNode(text)}</r>`).join('');
   }
 
-  function cellXml(ref, value, header = false) {
+  function cellXml(ref, value, styleId = 0) {
     if (value === null || value === undefined || value === '') return '';
     if (value instanceof Date) {
       if (!Number.isFinite(value.getTime())) throw new Error('엑셀에 쓸 날짜를 확인해 주세요.');
@@ -78,7 +83,7 @@
     }
     if (typeof value === 'boolean') return `<c r="${ref}" t="b"><v>${Number(value)}</v></c>`;
     if (typeof value !== 'string') throw new Error('엑셀에 쓸 수 없는 값이 있어요.');
-    const style = header ? ' s="1"' : '';
+    const style = styleId ? ` s="${styleId}"` : '';
     return `<c r="${ref}"${style} t="inlineStr"><is>${inlineText(value)}</is></c>`;
   }
 
@@ -97,18 +102,20 @@
     return parts;
   }
 
-  function worksheet({ columns, rows }) {
+  function worksheet({ columns, rows, inputTemplate = false }) {
     if (!columns.length || columns.length > 16384) throw new RangeError('엑셀 시트의 열 개수는 1~16,384개여야 해요.');
     const letters = columns.map((_, i) => columnName(i));
     const widths = [];
     const headers = [];
-    columns.forEach(({ header, width = 18 }, i) => {
+    const inputStyles = {date: 2, month: 3, time: 4, text: 5};
+    columns.forEach(({ header, width = 18, format, role }, i) => {
       if (typeof header !== 'string' || header.length > maxCellUnits ||
           !Number.isFinite(width) || width <= 0 || width > 255) {
         throw new RangeError('엑셀 시트의 열 제목과 너비를 확인해 주세요.');
       }
-      widths.push(`<col min="${i + 1}" max="${i + 1}" width="${width}" customWidth="1"/>`);
-      headers.push(cellXml(letters[i] + '1', header, true));
+      const columnStyle = inputTemplate && inputStyles[format] ? ` style="${inputStyles[format]}"` : '';
+      widths.push(`<col min="${i + 1}" max="${i + 1}" width="${width}" customWidth="1"${columnStyle}/>`);
+      headers.push(cellXml(letters[i] + '1', header, inputTemplate && role === 'reference' ? 6 : 1));
     });
     let n = 1;
     const body = [`<row r="1" ht="25" customHeight="1">${headers.join('')}</row>`];

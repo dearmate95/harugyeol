@@ -687,6 +687,44 @@ h1,h2,h3,p{margin:0}button svg,[data-icon] svg{display:block;width:100%;height:1
 #app-download { display: inline-flex; text-decoration: none; }
 #app-file-download p { margin-top: 5px; font-size: 12px; }
 #export-status:not(:empty) { margin-top: 6px; }
+#import-xlsx-template, #import-xlsx-open { margin-top: 10px; }
+.import-xlsx-label { display: block; margin: 12px 0 5px; font-weight: 600; font-size: 14px; }
+#import-xlsx-file, #import-xlsx-mode {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--sheet);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+#import-xlsx-file { padding: 4px; }
+#import-xlsx-file::file-selector-button {
+  padding: 5px 10px;
+  margin-right: 8px;
+  min-height: 32px;
+  border: 0;
+  border-radius: 3px;
+  background: #edf1e7;
+  color: var(--forest);
+  font: inherit;
+  cursor: pointer;
+}
+#import-xlsx-mode { padding: 6px 9px; font-size: 16px; }
+#import-xlsx-file:focus-visible, #import-xlsx-mode:focus-visible { outline: 2px solid #5d7b55; outline-offset: 2px; }
+#import-xlsx-scope { overflow-wrap: anywhere; }
+#import-xlsx-preview { margin-top: 13px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 6px; }
+#import-xlsx-preview h4 { margin: 0; color: var(--forest); font-size: 15px; }
+.import-xlsx-counts { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 14px; margin: 9px 0; }
+.import-xlsx-counts div { display: flex; align-items: baseline; justify-content: space-between; gap: 5px; font-size: 13px; }
+.import-xlsx-counts dd { margin: 0; font-weight: 600; }
+#import-xlsx-duplicates { margin-top: 10px; }
+#import-xlsx-duplicates summary { color: var(--forest); font-size: 14px; }
+#import-xlsx-conflicts { max-height: 8rem; overflow: auto; white-space: pre-line; }
+#import-xlsx-status:not(:empty) { margin-top: 8px; color: var(--forest); }
+#import-xlsx-status[data-error]:not(:empty) { color: #903e30; }
 #reminder-form { margin-top: 13px; }
 #reminder-form label { display: inline-block; margin-right: 9px; font-size: 14px; }
 #reminder-time {
@@ -859,6 +897,43 @@ h1,h2,h3,p{margin:0}button svg,[data-icon] svg{display:block;width:100%;height:1
       <p>일간 기록, 시간별 활동, 주간·월간 회고와 폴더별 사진 목록을 엑셀 파일로 저장해요.</p>
       <button type="button" class="quiet" id="export-xlsx" disabled><span data-icon="download"></span>엑셀 다운로드</button>
       <p id="export-status" role="status" aria-live="polite"></p>
+    </section>
+    <section class="app-settings-section" aria-labelledby="import-xlsx-title">
+      <h3 id="import-xlsx-title" tabindex="-1">엑셀로 기록 가져오기</h3>
+      <p>하루결에서 내보낸 파일이나 아래 양식에 작성한 기록을 가져올 수 있어요. 선택한 파일은 이 기기에서 읽어요.</p>
+      <button type="button" id="import-xlsx-template" class="quiet"><span data-icon="download"></span>엑셀 양식 다운로드</button>
+      <label for="import-xlsx-file" class="import-xlsx-label">가져올 엑셀 파일 (.xlsx)</label>
+      <input type="file" id="import-xlsx-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-describedby="import-xlsx-scope" disabled>
+      <p id="import-xlsx-scope" class="account-note">기록을 열면 가져올 위치를 확인할 수 있어요.</p>
+      <div id="import-xlsx-preview" hidden>
+        <h4>가져올 내용</h4>
+        <dl class="import-xlsx-counts">
+          <div><dt>일간 기록</dt><dd id="import-xlsx-days"></dd></div>
+          <div><dt>시간 기록</dt><dd id="import-xlsx-events"></dd></div>
+          <div><dt>주간 회고</dt><dd id="import-xlsx-weeks"></dd></div>
+          <div><dt>월간 회고</dt><dd id="import-xlsx-months"></dd></div>
+        </dl>
+        <p id="import-xlsx-totals"></p>
+        <p id="import-xlsx-photos" class="account-note" hidden>사진기록 시트는 사진 목록이어서 가져오기에서 제외돼요.</p>
+        <div id="import-xlsx-duplicates" hidden>
+          <details>
+            <summary>겹치는 날짜와 기간 보기</summary>
+            <p id="import-xlsx-conflicts"></p>
+          </details>
+          <label for="import-xlsx-mode" class="import-xlsx-label">기존 기록과 겹칠 때</label>
+          <select id="import-xlsx-mode" aria-describedby="import-xlsx-policy">
+            <option value="keep" selected>기존 기록 유지</option>
+            <option value="replace">파일 내용으로 바꾸기</option>
+          </select>
+          <p id="import-xlsx-policy" class="account-note"></p>
+        </div>
+      </div>
+      <div class="account-actions">
+        <button type="button" id="import-xlsx-apply" class="ink-button" hidden disabled>가져오기 적용</button>
+        <button type="button" id="import-xlsx-cancel" class="quiet" hidden>취소</button>
+      </div>
+      <p id="import-xlsx-status" role="status" aria-live="polite"></p>
+      <button type="button" id="import-xlsx-open" class="quiet" hidden>가져온 기록 열기</button>
     </section>
   </dialog>
   <noscript>다이어리를 사용하려면 브라우저에서 자바스크립트를 켜 주세요.</noscript>
@@ -1049,6 +1124,15 @@ window.validAccountManifest = validManifest;
     const root = userId == null ? guest.root : 'harugyeol.account/' + encodeURIComponent(userId) + '/';
     if (bound && root !== active.root) throw new Error('계정을 전환하려면 하루결을 다시 열어 주세요.');
     if (!bound && userId != null) active = {root, generation: currentGeneration(root), guest: false};
+    if (!bound) {
+      const scope = active;
+      try {
+        // Reclaim an unpublished stage left by a terminated browser process.
+        if (keysWithPrefix(generationBase(scope) + 'record-stage/').length) {
+          withScopeLock(scope, () => cleanStages(scope)).catch(() => {});
+        }
+      } catch { /* Guest mode may have only IndexedDB available. */ }
+    }
     bound = true;
   }
 
@@ -1065,10 +1149,52 @@ window.validAccountManifest = validManifest;
     return keys;
   }
 
-  function recordKeys(scope) {
+  // A whole import becomes visible with one localStorage.setItem. If a tab is
+  // closed before the legacy per-record keys are materialized, this published
+  // journal remains authoritative. Later edits override its entries individually.
+  let cachedBatchBase, cachedBatch;
+  function recordBatch(scope) {
+    const base = generationBase(scope);
+    for (;;) {
+      const id = localStorage.getItem(base + 'record-batch');
+      if (id === null) return null;
+      if (cachedBatchBase === base && cachedBatch?.id === id) return cachedBatch;
+      const raw = localStorage.getItem(base + 'record-stage/' + id);
+      if (raw !== null) {
+        cachedBatch = {id, values: JSON.parse(raw)};
+        cachedBatchBase = base;
+        return cachedBatch;
+      }
+      if (localStorage.getItem(base + 'record-batch') === id) throw changed();
+    }
+  }
+
+  function editPrefix(scope, batch) {
+    return generationBase(scope) + 'record-edit/' + batch.id + '/';
+  }
+
+  function readRecord(scope, key, batch) {
+    if (batch && Object.hasOwn(batch.values, key)) {
+      const edit = localStorage.getItem(editPrefix(scope, batch) + key);
+      return edit === null ? batch.values[key] : JSON.parse(edit);
+    }
+    return localStorage.getItem(recordPrefix(scope) + key);
+  }
+
+  function currentRecord(scope, key) {
+    for (;;) {
+      const batch = recordBatch(scope);
+      const value = readRecord(scope, key, batch);
+      if (localStorage.getItem(generationBase(scope) + 'record-batch') === (batch?.id ?? null)) return value;
+    }
+  }
+
+  function recordKeys(scope, batch = recordBatch(scope)) {
     assertCurrent(scope);
     const prefix = recordPrefix(scope);
-    return keysWithPrefix(prefix).map(key => key.slice(prefix.length)).filter(key => keyPattern.test(key)).sort();
+    const keys = keysWithPrefix(prefix).map(key => key.slice(prefix.length)).filter(key => keyPattern.test(key));
+    if (!batch) return keys.sort();
+    return [...new Set(keys.concat(Object.keys(batch.values)))].filter(key => readRecord(scope, key, batch) !== null).sort();
   }
 
   function emptyStamp(scope) { return scope.guest || scope.generation === 'initial' ? '0' : scope.generation + ':0'; }
@@ -1123,16 +1249,24 @@ window.validAccountManifest = validManifest;
     if (!keyPattern.test(key)) throw new TypeError('저장할 기록의 날짜를 확인해 주세요.');
     const scope = active;
     assertCurrent(scope);
-    const physical = recordPrefix(scope) + key;
-    if (localStorage.getItem(physical) === value) return;
+    if (currentRecord(scope, key) === value) return;
     let marker;
     try { marker = beginWrite(scope); }
     catch (error) {
       if (!scope.guest || error.name !== 'QuotaExceededError') throw error;
+      if (Number(localStorage.getItem(generationBase(scope) + 'fence')) > Date.now()) throw changed();
     }
     try {
-      if (value === null) localStorage.removeItem(physical);
-      else localStorage.setItem(physical, value);
+      const batch = recordBatch(scope);
+      if (batch && Object.hasOwn(batch.values, key)) {
+        const edit = editPrefix(scope, batch) + key;
+        if (value === batch.values[key]) localStorage.removeItem(edit);
+        else localStorage.setItem(edit, JSON.stringify(value));
+      } else {
+        const physical = recordPrefix(scope) + key;
+        if (value === null) localStorage.removeItem(physical);
+        else localStorage.setItem(physical, value);
+      }
     } finally { marker?.finish(); }
   }
 
@@ -1140,7 +1274,7 @@ window.validAccountManifest = validManifest;
     keys: () => recordKeys(active),
     getItem(key) {
       assertCurrent(active);
-      return keyPattern.test(key) ? localStorage.getItem(recordPrefix(active) + key) : null;
+      return keyPattern.test(key) ? currentRecord(active, key) : null;
     },
     setItem: (key, value) => writeRecord(key, String(value)),
     removeItem: key => writeRecord(key, null)
@@ -1148,6 +1282,12 @@ window.validAccountManifest = validManifest;
 
   function logicalKey(physical) {
     if (typeof physical !== 'string') return null;
+    if (physical.startsWith(generationBase(active) + 'record-edit/')) {
+      const batch = recordBatch(active);
+      if (!batch || !physical.startsWith(editPrefix(active, batch))) return null;
+      const key = physical.slice(editPrefix(active, batch).length);
+      return keyPattern.test(key) ? key : null;
+    }
     const prefix = recordPrefix(active);
     const key = physical.startsWith(prefix) ? physical.slice(prefix.length) : '';
     return keyPattern.test(key) ? key : null;
@@ -1218,7 +1358,8 @@ window.validAccountManifest = validManifest;
     const before = state(scope).stamp;
     assertStable(scope, before);
     const saved = {};
-    for (const key of recordKeys(scope)) saved[key] = localStorage.getItem(recordPrefix(scope) + key);
+    const batch = recordBatch(scope);
+    for (const key of recordKeys(scope, batch)) saved[key] = readRecord(scope, key, batch);
     const {folders, photoMetadata, photos} = await window.PhotoLibrary.exportRaw(photoName(scope));
     const chunks = new Map();
     const originals = [];
@@ -1320,6 +1461,10 @@ window.validAccountManifest = validManifest;
         active = next;
       } finally { localStorage.removeItem(base + 'fence'); }
     };
+    return withScopeLock(scope, change);
+  }
+
+  function withScopeLock(scope, change) {
     if (navigator.locks) return navigator.locks.request(scope.root + 'swap', change);
     // Older WebViews still serialize read-write transactions in one object store
     // across tabs. This DB contains only a lock store, never records or images.
@@ -1330,15 +1475,124 @@ window.validAccountManifest = validManifest;
       open.onsuccess = () => {
         const db = open.result;
         const tx = db.transaction('locks', 'readwrite');
-        let failure;
+        let failure, value;
         tx.objectStore('locks').get(scope.root).onsuccess = () => {
-          try { change(); } catch (error) { failure = error; tx.abort(); }
+          try { value = change(); } catch (error) { failure = error; tx.abort(); }
         };
-        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.oncomplete = () => { db.close(); resolve(value); };
         tx.onabort = () => { db.close(); reject(failure || tx.error); };
       };
     });
   }
+
+  function staleImport() {
+    return new DOMException('기록이 바뀌었어요. 가져올 내용을 다시 확인해 주세요.', 'StaleImportError');
+  }
+
+  function isImportKey(key) {
+    if (typeof key !== 'string' || !keyPattern.test(key)) return false;
+    if (key.startsWith('harugyeol.monthly-note.')) return true;
+    const day = key.slice(-10);
+    const date = new Date(day + 'T00:00:00Z');
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === day;
+  }
+
+  function cleanStages(scope) {
+    const base = generationBase(scope);
+    const current = localStorage.getItem(base + 'record-batch');
+    const prefix = base + 'record-stage/';
+    for (const key of keysWithPrefix(prefix)) {
+      if (key.slice(prefix.length) !== current) localStorage.removeItem(key);
+    }
+  }
+
+  async function commitRecords(changes, expected, guard) {
+    const scope = active;
+    if (!(changes instanceof Map) || !(expected instanceof Map)) throw new TypeError('가져올 기록을 확인해 주세요.');
+    const writes = new Map(changes);
+    const compared = new Map(expected);
+    for (const [key, value] of compared) {
+      if (!isImportKey(key) || (value !== null && typeof value !== 'string')) {
+        throw new TypeError('비교할 기록을 확인해 주세요.');
+      }
+    }
+    for (const [key, value] of writes) {
+      if (!compared.has(key) || typeof value !== 'string') throw new TypeError('가져올 기록을 확인해 주세요.');
+    }
+    const base = generationBase(scope);
+    const count = await withScopeLock(scope, () => {
+      if (scope !== active || (!scope.guest && currentGeneration(scope.root) !== scope.generation)) throw staleImport();
+      cleanStages(scope);
+      const fence = base + 'fence';
+      if (Number(localStorage.getItem(fence)) > Date.now()) throw staleImport();
+      const until = String(Date.now() + markerLifetime);
+      localStorage.setItem(fence, until);
+      const marker = base + 'writing/' + token();
+      try {
+        if (liveMarkers(base)) throw staleImport();
+        const previous = recordBatch(scope);
+        for (const [key, value] of compared) {
+          if (readRecord(scope, key, previous) !== value) throw staleImport();
+        }
+        const changedKeys = [...writes.keys()].filter(key => writes.get(key) !== compared.get(key));
+        if (guard?.() === false) throw staleImport();
+        if (!changedKeys.length) return 0;
+        const values = Object.create(null);
+        if (previous) {
+          for (const key of Object.keys(previous.values)) values[key] = readRecord(scope, key, previous);
+        }
+        for (const key of changedKeys) values[key] = writes.get(key);
+        const id = token();
+        const stageKey = base + 'record-stage/' + id;
+        const batchKey = base + 'record-batch';
+        const stampKey = base + 'stamp';
+        const oldStamp = localStorage.getItem(stampKey);
+        localStorage.setItem(marker, until);
+        localStorage.setItem(stageKey, JSON.stringify(values));
+        try {
+          localStorage.setItem(stampKey, newStamp(scope));
+          // Atomic publication. The pointer is small even for a multi-year import.
+          localStorage.setItem(batchKey, id);
+        } catch (error) {
+          localStorage.removeItem(stageKey);
+          if (oldStamp === null) localStorage.removeItem(stampKey);
+          else localStorage.setItem(stampKey, oldStamp);
+          throw error;
+        }
+        try {
+          // All earlier per-entry overrides are incorporated above. Compact into
+          // the existing representation while the published journal masks every
+          // affected physical key. An interrupted compaction needs no rollback.
+          if (previous) localStorage.removeItem(base + 'record-stage/' + previous.id);
+          for (const key of keysWithPrefix(base + 'record-edit/')) localStorage.removeItem(key);
+          const prefix = recordPrefix(scope);
+          for (const [key, value] of Object.entries(values)) {
+            if (Date.now() >= Number(until) - 1000) return changedKeys.length;
+            if (value === null) localStorage.removeItem(prefix + key);
+            else localStorage.setItem(prefix + key, value);
+          }
+          localStorage.removeItem(batchKey);
+          localStorage.removeItem(stageKey);
+        } catch { /* Reads and edits continue directly against the published journal. */ }
+        return changedKeys.length;
+      } finally {
+        localStorage.removeItem(marker);
+        localStorage.removeItem(fence);
+      }
+    });
+    if (count) {
+      window.dispatchEvent(new Event('harugyeol:data-change'));
+      window.dispatchEvent(new Event('harugyeol:records-imported'));
+    }
+    return count;
+  }
+
+  window.addEventListener('storage', event => {
+    // Publish emits one notification. Removing the journal only compacts data.
+    if (event.newValue !== null && event.key === generationBase(active) + 'record-batch') {
+      window.dispatchEvent(new Event('harugyeol:records-imported'));
+    }
+  });
 
   async function restore(data, readChunk, {revision, expectedStamp, dirty = false, replaceDirty = false, discardReplaced = false}) {
     const scope = requireAccount();
@@ -1392,7 +1646,7 @@ window.validAccountManifest = validManifest;
     return true;
   }
 
-  window.AccountStorage = Object.freeze({bind, records, logicalKey, photoMutation, preparePhotos, snapshot, restore, hasGuestData,
+  window.AccountStorage = Object.freeze({bind, records, logicalKey, commitRecords, photoMutation, preparePhotos, snapshot, restore, hasGuestData,
     status: () => state(active), photoDatabaseName: () => { assertCurrent(active); return photoName(active); },
     markSynced, clearCleanCache});
 })();
@@ -1889,7 +2143,7 @@ window.validAccountManifest = validManifest;
 
   globalThis.DiaryData = Object.freeze({
     today, shift, week, reviewWeek, monthDays, shiftMonth, reviewMonth,
-    get, put, dates, hasContent, summaryMonth, summaryWeek
+    get, put, dates, normalize, hasContent, summaryMonth, summaryWeek
   });
 })();
 
@@ -4252,8 +4506,8 @@ window.validAccountManifest = validManifest;
     return true;
   }
 
-  function switchView(next) {
-    if (view === next || !finishEdits()) return;
+  function switchView(next, period) {
+    if ((view === next && !period) || !finishEdits()) return;
     if (view === 'refs') window.clearReferences();
     if (view !== 'daily') byId(view + '-view').replaceChildren();
     view = next;
@@ -4265,11 +4519,23 @@ window.validAccountManifest = validManifest;
       else button.removeAttribute('aria-current');
     });
     drawHero();
-    if (next === 'weekly') window.renderWeekly(byId('weekly-view'), data.reviewWeek(data.today()), openDate);
-    if (next === 'monthly') window.renderMonthly(byId('monthly-view'), data.reviewMonth(data.today()), openDate);
+    if (next === 'weekly') window.renderWeekly(byId('weekly-view'), period || data.reviewWeek(data.today()), openDate);
+    if (next === 'monthly') window.renderMonthly(byId('monthly-view'), period || data.reviewMonth(data.today()), openDate);
     if (next === 'refs') window.renderReferences(byId('refs-view'));
     window.scrollTo({top: 0, behavior: 'instant'});
   }
+
+  window.openImportedDiaryRecord = ({view, key}) => {
+    if (!window.haruCanLeaveDiary()) return;
+    const dialog = byId('app-settings');
+    if (dialog.open) dialog.close();
+    if (view === 'daily') openDate(key);
+    else switchView(view, key);
+    const heading = byId('page-title');
+    heading.tabIndex = -1;
+    heading.focus({preventScroll: true});
+    window.scrollTo({top: 0, behavior: 'instant'});
+  };
 
   daily.addEventListener('input', event => {
     if (!event.target.matches('[data-field], .event-row input')) return;
@@ -4328,7 +4594,6 @@ window.validAccountManifest = validManifest;
         loadDay(data.get(selected));
       }
     }
-    if (view === 'refs' && restored) window.renderReferences(byId('refs-view'));
     if (view !== 'weekly' && view !== 'monthly') return;
     const container = byId(view + '-view');
     const note = container.querySelector('.wk-note-input');
@@ -4338,16 +4603,35 @@ window.validAccountManifest = validManifest;
     const render = view === 'weekly' ? window.renderWeekly : window.renderMonthly;
     render(container, period, openDate);
   }
-  function refreshSafely(key, restored) {
-    try { refreshRecords(key, restored); }
+  function refreshSafely(key, restored, refreshPhotos = restored) {
+    try {
+      refreshRecords(key, restored);
+      if (view === 'refs' && refreshPhotos) window.renderReferences(byId('refs-view'));
+    }
     catch { unavailable(); }
   }
+  let refreshTimer;
+  let pendingKey;
   window.addEventListener('storage', event => {
     if (event.storageArea && event.storageArea !== localStorage) return;
-    if (event.key === null) { refreshSafely(null, true); return; }
+    if (event.key === null) {
+      clearTimeout(refreshTimer);
+      pendingKey = undefined;
+      refreshSafely(null, true);
+      return;
+    }
     const key = window.AccountStorage ? window.AccountStorage.logicalKey(event.key) : event.key;
-    if (key) refreshSafely(key);
+    if (!key) return;
+    // A large import writes many compatibility keys. Redraw once for the
+    // group instead of rebuilding the calendar for every imported row.
+    pendingKey = pendingKey === undefined || pendingKey === key ? key : null;
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(() => {
+      refreshSafely(pendingKey, false);
+      pendingKey = undefined;
+    }, 40);
   });
+  window.addEventListener('harugyeol:records-imported', () => refreshSafely(null, true, false));
   window.addEventListener('harugyeol:cache-restored', () => refreshSafely(null, true));
 
   window.decorateIcons();
@@ -4381,22 +4665,27 @@ window.validAccountManifest = validManifest;
   const utf8 = new TextEncoder();
 
   const styles = declaration + `<styleSheet xmlns="${spreadsheet}">
-    <numFmts count="1"><numFmt numFmtId="164" formatCode="yyyy-mm-dd"/></numFmts>
+    <numFmts count="3"><numFmt numFmtId="164" formatCode="yyyy-mm-dd"/><numFmt numFmtId="165" formatCode="yyyy-mm"/><numFmt numFmtId="166" formatCode="hh:mm"/></numFmts>
     <fonts count="2">
       <font><sz val="11"/><name val="맑은 고딕"/></font>
       <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="맑은 고딕"/></font>
     </fonts>
-    <fills count="3">
+    <fills count="4">
       <fill><patternFill patternType="none"/></fill>
       <fill><patternFill patternType="gray125"/></fill>
       <fill><patternFill patternType="solid"><fgColor rgb="FF314D3E"/><bgColor indexed="64"/></patternFill></fill>
+      <fill><patternFill patternType="solid"><fgColor rgb="FF616968"/><bgColor indexed="64"/></patternFill></fill>
     </fills>
     <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
     <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-    <cellXfs count="3">
+    <cellXfs count="7">
       <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
       <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
       <xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top"/></xf>
+      <xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
+      <xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
+      <xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
+      <xf numFmtId="0" fontId="1" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
     </cellXfs>
     <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
   </styleSheet>`;
@@ -4428,7 +4717,7 @@ window.validAccountManifest = validManifest;
     return segments.map(text => `<r>${textNode(text)}</r>`).join('');
   }
 
-  function cellXml(ref, value, header = false) {
+  function cellXml(ref, value, styleId = 0) {
     if (value === null || value === undefined || value === '') return '';
     if (value instanceof Date) {
       if (!Number.isFinite(value.getTime())) throw new Error('엑셀에 쓸 날짜를 확인해 주세요.');
@@ -4446,7 +4735,7 @@ window.validAccountManifest = validManifest;
     }
     if (typeof value === 'boolean') return `<c r="${ref}" t="b"><v>${Number(value)}</v></c>`;
     if (typeof value !== 'string') throw new Error('엑셀에 쓸 수 없는 값이 있어요.');
-    const style = header ? ' s="1"' : '';
+    const style = styleId ? ` s="${styleId}"` : '';
     return `<c r="${ref}"${style} t="inlineStr"><is>${inlineText(value)}</is></c>`;
   }
 
@@ -4465,18 +4754,20 @@ window.validAccountManifest = validManifest;
     return parts;
   }
 
-  function worksheet({ columns, rows }) {
+  function worksheet({ columns, rows, inputTemplate = false }) {
     if (!columns.length || columns.length > 16384) throw new RangeError('엑셀 시트의 열 개수는 1~16,384개여야 해요.');
     const letters = columns.map((_, i) => columnName(i));
     const widths = [];
     const headers = [];
-    columns.forEach(({ header, width = 18 }, i) => {
+    const inputStyles = {date: 2, month: 3, time: 4, text: 5};
+    columns.forEach(({ header, width = 18, format, role }, i) => {
       if (typeof header !== 'string' || header.length > maxCellUnits ||
           !Number.isFinite(width) || width <= 0 || width > 255) {
         throw new RangeError('엑셀 시트의 열 제목과 너비를 확인해 주세요.');
       }
-      widths.push(`<col min="${i + 1}" max="${i + 1}" width="${width}" customWidth="1"/>`);
-      headers.push(cellXml(letters[i] + '1', header, true));
+      const columnStyle = inputTemplate && inputStyles[format] ? ` style="${inputStyles[format]}"` : '';
+      widths.push(`<col min="${i + 1}" max="${i + 1}" width="${width}" customWidth="1"${columnStyle}/>`);
+      headers.push(cellXml(letters[i] + '1', header, inputTemplate && role === 'reference' ? 6 : 1));
     });
     let n = 1;
     const body = [`<row r="1" ht="25" customHeight="1">${headers.join('')}</row>`];
@@ -4615,6 +4906,92 @@ window.validAccountManifest = validManifest;
 (() => {
   'use strict';
 
+  function column(header, width, format = 'text', role = 'optional') {
+    return Object.freeze({header, width, format, role});
+  }
+
+  function definition(name, columns) {
+    return Object.freeze({name, columns: Object.freeze(columns)});
+  }
+
+  const metrics = [
+    ['기록한 날', 13], ['돌봄을 기록한 날', 19], ['배움을 기록한 날', 19],
+    ['몸을 기록한 날', 18], ['장면을 기록한 날', 19], ['평균 수면 시간', 17],
+    ['수면 입력일', 14], ['평균 걸음 수', 16], ['걸음 입력일', 14]
+  ].map(([name, width]) => column(name, width, 'number', 'reference'));
+
+  const definitions = Object.freeze({
+    daily: definition('일간 기록', [
+      column('날짜', 14, 'date', 'required'), column('오늘의 한 장면', 42),
+      column('이 장면을 남기고 싶은 이유', 36), column('나를 돌본 시간', 30),
+      column('배우고 생각한 시간', 30), column('오늘 몸의 상태', 28),
+      column('수면 시간', 13, 'number'), column('걸음 수', 13, 'integer'),
+      column('오늘의 업무', 34), column('오늘의 발견', 36), column('내일의 질문', 36),
+      column('내일 해 볼 작은 실험', 36)
+    ]),
+    events: definition('시간 기록', [
+      column('날짜', 14, 'date', 'required'), column('순서', 9, 'integer'),
+      column('시간', 11, 'time'), column('활동', 54)
+    ]),
+    weekly: definition('주간 회고', [
+      column('시작일', 14, 'date', 'required'), column('종료일', 14, 'date'),
+      column('다음 주에 해 볼 한 가지', 48), ...metrics
+    ]),
+    monthly: definition('월간 회고', [
+      column('월', 13, 'month', 'required'), column('다음 달에 해 볼 한 가지', 48), ...metrics
+    ]),
+    photos: definition('사진기록', [
+      column('폴더', 24, 'text', 'reference'), column('구분', 15, 'text', 'reference'),
+      column('제목 또는 파일명', 40, 'text', 'reference'), column('설명', 64, 'text', 'reference'),
+      column('파일 형식', 18, 'text', 'reference'), column('파일 크기(바이트)', 21, 'integer', 'reference')
+    ])
+  });
+
+  function sheet(key, rows) {
+    return {...definitions[key], rows};
+  }
+
+  function templateSheets() {
+    const guide = {
+      name: '작성 안내',
+      columns: [column('시트', 16), column('항목', 32), column('구분', 14),
+        column('입력 예', 38), column('작성 방법', 80)],
+      rows: [
+        ['시작하기', '입력 위치', '', '', '작성할 시트를 열고 2행부터 입력하세요. 아래 예시는 이 안내 시트에만 있습니다.'],
+        ['공통', '필수 항목과 빈칸', '', '', '작성할 행마다 날짜·시작일·월 중 해당 항목을 채우세요. 선택 항목은 필요한 만큼만 입력하세요.'],
+        ['공통', '기존 기록 바꾸기', '', '', '기존 기록을 바꾸는 옵션을 선택하면 채운 항목만 반영되고 빈칸의 기존 값은 유지됩니다. 같은 날짜의 시간 기록을 넣으면 그날의 활동 목록 전체가 교체됩니다.'],
+        ['일간 기록', '날짜', '필수', '2026-12-07', '하루에 한 행을 사용하세요. 연·월·일을 모두 입력하세요.'],
+        ['일간 기록', '오늘의 한 장면', '선택', '점심을 먹고 동네 한 바퀴를 걸었다.', '날짜 옆에 남기고 싶은 장면을 한 줄로 적으세요. 나머지 글 항목도 자유롭게 채울 수 있어요.'],
+        ['일간 기록', '수면 시간', '선택', '7.5', '시간 단위로 0부터 24까지 입력하세요. 7시간 30분은 7.5입니다.'],
+        ['일간 기록', '걸음 수', '선택', '3200', '0 이상의 정수를 입력하세요. 수면과 걸음 수 모두 빈칸은 미입력, 0은 실제 측정값입니다.'],
+        ['시간 기록', '날짜', '필수', '2026-12-07', '활동 한 건에 한 행을 쓰세요. 같은 날짜에 여러 행을 입력할 수 있어요.'],
+        ['시간 기록', '순서', '선택', '1', '1부터 시작하는 정수를 같은 날에 겹치지 않게 쓰세요. 빈칸인 활동은 번호가 있는 활동 뒤에 입력 순서대로 들어갑니다.'],
+        ['시간 기록', '시간 · 활동', '선택', '09:10  /  도서관까지 걷기', '시간과 활동 중 하나 이상을 입력하세요. 시간은 24시간제로 시·분까지 씁니다. 일간 기록이 없는 날짜도 작성할 수 있어요.'],
+        ['주간 회고', '시작일', '필수', '2026-12-07', '회고하는 주의 월요일 날짜를 입력하세요.'],
+        ['주간 회고', '종료일', '선택', '2026-12-13', '입력하는 경우 같은 주 일요일 날짜를 쓰세요.'],
+        ['주간 회고', '다음 주에 해 볼 한 가지', '선택', '점심시간에 두 번 산책하기', '한 주에 한 행을 사용하세요.'],
+        ['월간 회고', '월', '필수', '2026-12', '연도와 월을 입력하세요. 엑셀 날짜로 2026-12-01을 입력해도 2026-12로 표시됩니다.'],
+        ['월간 회고', '다음 달에 해 볼 한 가지', '선택', '잠자기 전 책 한 쪽 읽기', '한 달에 한 행을 사용하세요.'],
+        ['주간·월간 회고', '기록한 날 · 평균 수면 시간 등', '참고', '', '회색 머리글의 통계는 하루결이 일간 기록에서 계산합니다. 입력할 때는 비워 두세요.'],
+        ['사진기록', '전체 열', '참고', '', '내보낸 사진 목록을 확인하는 시트입니다. 사진 원본과 폴더는 하루결의 사진기록 화면에서 관리하세요.']
+      ]
+    };
+    const blanks = Object.keys(definitions).map(key => ({...sheet(key, []), inputTemplate: true}));
+    return [guide, ...blanks];
+  }
+
+  function downloadTemplate() {
+    return globalThis.DiaryWorkbook.download(templateSheets(), '하루결-기록-입력양식.xlsx');
+  }
+
+  globalThis.DiarySheets = Object.freeze({definitions, sheet, templateSheets, downloadTemplate});
+})();
+
+</script>
+<script>
+(() => {
+  'use strict';
+
   const data = window.DiaryData;
   const exportButton = document.getElementById('export-xlsx');
   const status = document.getElementById('export-status');
@@ -4645,10 +5022,6 @@ window.validAccountManifest = validManifest;
   window.addEventListener('haru:account', updateButton);
   updateButton();
 
-  function sheet(name, headers, rows) {
-    return {name, columns: headers.map(([header, width]) => ({header, width})), rows};
-  }
-
   function excelDate(day) {
     // Excel's 1900 date system cannot display older dates as calendar dates.
     return day < '1900-01-01' ? day : new Date(day + 'T00:00:00Z');
@@ -4677,15 +5050,7 @@ window.validAccountManifest = validManifest;
       const events = entry.events.filter(event => event.time || event.text.trim());
       events.forEach((event, index) => activities.push([date, index + 1, event.time, event.text]));
     }
-    return [
-      sheet('일간 기록', [
-        ['날짜', 14], ['오늘의 한 장면', 42], ['이 장면을 남기고 싶은 이유', 36],
-        ['나를 돌본 시간', 30], ['배우고 생각한 시간', 30], ['오늘 몸의 상태', 28],
-        ['수면 시간', 13], ['걸음 수', 13], ['오늘의 업무', 34], ['오늘의 발견', 36],
-        ['내일의 질문', 36], ['내일 해 볼 작은 실험', 36]
-      ], records),
-      sheet('시간 기록', [['날짜', 14], ['순서', 9], ['시간', 11], ['활동', 54]], activities)
-    ];
+    return [window.DiarySheets.sheet('daily', records), window.DiarySheets.sheet('events', activities)];
   }
 
   function reviewSheets(entries, days) {
@@ -4699,11 +5064,6 @@ window.validAccountManifest = validManifest;
       if (!months.has(month)) months.set(month, '');
     }
 
-    const columns = [
-      ['기록한 날', 13], ['돌봄을 기록한 날', 19], ['배움을 기록한 날', 19],
-      ['몸을 기록한 날', 18], ['장면을 기록한 날', 19], ['평균 수면 시간', 17],
-      ['수면 입력일', 14], ['평균 걸음 수', 16], ['걸음 입력일', 14]
-    ];
     const readEntry = day => entries.get(day);
     const metrics = summary => [
       summary.days, summary.breath, summary.brain, summary.body, summary.scenes,
@@ -4716,12 +5076,7 @@ window.validAccountManifest = validManifest;
     const monthRows = Array.from(months.keys()).sort().map(month => [
       month, months.get(month), ...metrics(data.summaryMonth(month, readEntry))
     ]);
-    return [
-      sheet('주간 회고', [
-        ['시작일', 14], ['종료일', 14], ['다음 주에 해 볼 한 가지', 48], ...columns
-      ], weekRows),
-      sheet('월간 회고', [['월', 13], ['다음 달에 해 볼 한 가지', 48], ...columns], monthRows)
-    ];
+    return [window.DiarySheets.sheet('weekly', weekRows), window.DiarySheets.sheet('monthly', monthRows)];
   }
 
   exportButton.addEventListener('click', async () => {
@@ -4741,9 +5096,8 @@ window.validAccountManifest = validManifest;
         throw new RangeError('열어 둔 기록이 바뀌었어요. 현재 기록을 확인한 뒤 다시 내보내 주세요.');
       }
       const byFolder = photos.slice().sort((a, b) => a.folderName.localeCompare(b.folderName, 'ko'));
-      sheets.push(sheet('사진기록', [
-        ['폴더', 24], ['구분', 15], ['제목 또는 파일명', 40], ['설명', 64], ['파일 형식', 18], ['파일 크기(바이트)', 21]
-      ], byFolder.map(photo => [photo.folderName, photo.source, photo.name, photo.description, photo.type, photo.size])));
+      const photoRows = byFolder.map(photo => [photo.folderName, photo.source, photo.name, photo.description, photo.type, photo.size]);
+      sheets.push(window.DiarySheets.sheet('photos', photoRows));
       await window.DiaryWorkbook.download(sheets, '하루결-' + data.today() + '.xlsx');
       status.textContent = complete ? '엑셀 파일 다운로드를 시작했어요.' :
         '엑셀 파일 다운로드를 시작했어요. 사진 저장소를 읽을 수 없어 사진기록 시트는 비어 있어요.';
@@ -4755,6 +5109,706 @@ window.validAccountManifest = validManifest;
       updateButton();
     }
   });
+})();
+
+</script>
+<script>
+(() => {
+  'use strict';
+
+  // Limits apply before parsing XML or allocating dense arrays for sparse cells.
+  const MiB = 1024 * 1024;
+  const maxFile = 64 * MiB;
+  const maxPart = 24 * MiB;
+  const maxExpanded = 96 * MiB;
+  const sheetNamespaces = ['http://schemas.openxmlformats.org/spreadsheetml/2006/main',
+    'http://purl.oclc.org/ooxml/spreadsheetml/main'];
+  const relNamespaces = ['http://schemas.openxmlformats.org/officeDocument/2006/relationships',
+    'http://purl.oclc.org/ooxml/officeDocument/relationships'];
+  const packageNamespace = 'http://schemas.openxmlformats.org/package/2006/relationships';
+  const contentNamespace = 'http://schemas.openxmlformats.org/package/2006/content-types';
+  const spreadsheetType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.';
+  const utf8 = new TextDecoder('utf-8', {fatal: true});
+  const formula = Object.freeze({formula: true});
+  const cellError = Object.freeze({error: true});
+  const invalid = () => { throw new RangeError('엑셀 파일 구조나 셀 값이 올바르지 않아요.'); };
+  const tooLarge = () => { throw new RangeError('이 브라우저에서 가져올 수 있는 엑셀 파일 크기를 넘었어요.'); };
+
+  const crcTable = Uint32Array.from({length: 256}, (_, value) => {
+    let crc = value;
+    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+    return crc;
+  });
+
+  function zipEntries(bytes) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const u16 = at => view.getUint16(at, true);
+    const u32 = at => view.getUint32(at, true);
+    // The comment on the end-of-central-directory record can be up to 65535 bytes.
+    let end = bytes.length - 22;
+    for (; end >= Math.max(0, bytes.length - 65557); end--) {
+      if (u32(end) === 0x06054b50 && end + 22 + u16(end + 20) === bytes.length) break;
+    }
+    if (end < Math.max(0, bytes.length - 65557) || u16(end + 4) || u16(end + 6)) invalid();
+    const count = u16(end + 10);
+    const directory = u32(end + 16);
+    if (count > 2048) tooLarge();
+    if (!count || count !== u16(end + 8) || directory + u32(end + 12) !== end) invalid();
+    let pos = directory;
+    let total = 0;
+    const entries = new Map();
+    const ranges = [];
+    for (let i = 0; i < count; i++) {
+      if (pos + 46 > end || u32(pos) !== 0x02014b50 || u16(pos + 34)) invalid();
+      const flags = u16(pos + 8);
+      const method = u16(pos + 10);
+      const crc = u32(pos + 16);
+      const compressed = u32(pos + 20);
+      const size = u32(pos + 24);
+      const nameSize = u16(pos + 28);
+      const next = pos + 46 + nameSize + u16(pos + 30) + u16(pos + 32);
+      const local = u32(pos + 42);
+      total += size;
+      if (total > maxExpanded) tooLarge();
+      if (next > end || local + 30 > directory || u32(local) !== 0x04034b50 ||
+          (flags & ~0x080e) || ![0, 8].includes(method) || (method === 0 && compressed !== size) ||
+          flags !== u16(local + 6) || method !== u16(local + 8) || nameSize !== u16(local + 26)) invalid();
+      const dataStart = local + 30 + nameSize + u16(local + 28);
+      let dataEnd = dataStart + compressed;
+      if (dataEnd > directory) invalid();
+      const name = utf8.decode(bytes.subarray(pos + 46, pos + 46 + nameSize));
+      const path = name.endsWith('/') ? name.slice(0, -1) : name;
+      if (!path || path.split('/').some(segment => !segment || segment === '.' || segment === '..') ||
+          /[\\\x00-\x1f]/.test(name) || entries.has(name) ||
+          name !== utf8.decode(bytes.subarray(local + 30, local + 30 + nameSize))) invalid();
+      if (flags & 8) {
+        if (dataEnd + 12 > directory) invalid();
+        if (u32(dataEnd) === 0x08074b50) dataEnd += 4;
+        if (dataEnd + 12 > directory || u32(dataEnd) !== crc ||
+            u32(dataEnd + 4) !== compressed || u32(dataEnd + 8) !== size) invalid();
+        dataEnd += 12;
+      } else if (u32(local + 14) !== crc || u32(local + 18) !== compressed || u32(local + 22) !== size) invalid();
+      ranges.push([local, dataEnd]);
+      entries.set(name, {method, crc, size, dataStart, compressed});
+      pos = next;
+    }
+    if (pos !== end) invalid();
+    ranges.sort((a, b) => a[0] - b[0]);
+    if (ranges.some(([start], i) => i && start < ranges[i - 1][1])) invalid();
+    return entries;
+  }
+
+  async function partBytes(archive, entry) {
+    if (!entry) invalid();
+    if (entry.size > maxPart) tooLarge();
+    const packed = archive.subarray(entry.dataStart, entry.dataStart + entry.compressed);
+    let bytes = packed;
+    if (entry.method === 8) {
+      let inflate;
+      try { inflate = new DecompressionStream('deflate-raw'); }
+      catch { throw new RangeError('압축된 엑셀을 읽으려면 브라우저를 최신 버전으로 업데이트해 주세요.'); }
+      const reader = new Blob([packed]).stream().pipeThrough(inflate).getReader();
+      bytes = new Uint8Array(entry.size);
+      let used = 0;
+      try {
+        for (;;) {
+          const {value, done} = await reader.read();
+          if (done) break;
+          if (used + value.length > bytes.length) { await reader.cancel(); invalid(); }
+          bytes.set(value, used);
+          used += value.length;
+        }
+      } finally { reader.releaseLock(); }
+      if (used !== bytes.length) invalid();
+    }
+    let crc = 0xffffffff;
+    for (const b of bytes) crc = crcTable[(crc ^ b) & 255] ^ (crc >>> 8);
+    if (((crc ^ 0xffffffff) >>> 0) !== entry.crc) invalid();
+    return bytes;
+  }
+
+  function children(element, tag) {
+    return Array.from(element.children).filter(child => child.namespaceURI === element.namespaceURI && child.localName === tag);
+  }
+
+  function one(parent, tag, required = false) {
+    const matches = children(parent, tag);
+    if (matches.length > 1 || (required && !matches.length)) invalid();
+    return matches[0];
+  }
+
+  function xml(bytes, tag, namespaces) {
+    const encoding = bytes[0] === 0xff || (bytes[0] === 60 && bytes[1] === 0) ? 'utf-16le' :
+      (bytes[0] === 0xfe || (bytes[0] === 0 && bytes[1] === 60)) ? 'utf-16be' : 'utf-8';
+    const text = new TextDecoder(encoding, {fatal: true}).decode(bytes);
+    if (/<!DOCTYPE|<!ENTITY/i.test(text)) invalid();
+    // Reject unusually dense markup before DOMParser creates millions of nodes.
+    let tags = 0;
+    for (let i = text.indexOf('<'); i !== -1; i = text.indexOf('<', i + 1)) {
+      if (++tags > 800000) tooLarge();
+    }
+    const root = new DOMParser().parseFromString(text, 'application/xml').documentElement;
+    if (root.localName !== tag || !namespaces.includes(root.namespaceURI) ||
+        root.getElementsByTagName('parsererror').length) invalid();
+    return root;
+  }
+
+  function resolvePart(base, target) {
+    if (!target || /[?#\\\s]/.test(target) || target.startsWith('//') || /^[a-z][a-z0-9+.-]*:/i.test(target)) invalid();
+    const segments = target.startsWith('/') ? [] : base.split('/').slice(0, -1);
+    for (const part of target.replace(/^\//, '').split('/')) {
+      if (part === '..') { if (!segments.length) invalid(); segments.pop(); }
+      else if (part !== '.') {
+        if (!part || /%2f|%5c/i.test(part)) invalid();
+        segments.push(part);
+      }
+    }
+    return segments.join('/');
+  }
+
+  function relations(root, base) {
+    const byId = new Map();
+    for (const rel of children(root, 'Relationship')) {
+      const id = rel.getAttribute('Id');
+      if (!id || byId.has(id)) invalid();
+      const type = rel.getAttribute('Type');
+      const external = rel.getAttribute('TargetMode') === 'External';
+      byId.set(id, {type, path: external ? null : () => resolvePart(base, rel.getAttribute('Target'))});
+    }
+    return byId;
+  }
+
+  function isType(link, kind) {
+    return link && relNamespaces.some(ns => link.type === ns + '/' + kind);
+  }
+
+  function partByType(links, kind, required = true) {
+    const matching = [...links.values()].filter(link => isType(link, kind));
+    if (matching.length > 1 || (required && !matching.length) || (matching.length && !matching[0].path)) invalid();
+    return matching.length ? matching[0].path() : null;
+  }
+
+  const unescapeText = text => text.replace(/_x([0-9a-f]{4})_/gi, (_, code) => String.fromCharCode(parseInt(code, 16)));
+
+  function plainText(node) {
+    let value = '';
+    for (const child of node.children) {
+      if (child.namespaceURI !== node.namespaceURI) continue;
+      if (child.localName === 't') value += unescapeText(child.textContent);
+      else if (child.localName === 'r') value += unescapeText(one(child, 't', true).textContent);
+      // Phonetic runs, formatting and extension properties are not part of the visible text.
+    }
+    if (value.length > 32767) invalid();
+    return value;
+  }
+
+  function boolean(raw) {
+    if (raw === '1' || raw === 'true') return true;
+    if (raw === '0' || raw === 'false') return false;
+    invalid();
+  }
+
+  function isoValue(raw) {
+    const match = /^(?:(\d{4}-\d{2}-\d{2})(?:T|$))?(?:(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?)?(?:Z|([+-])(\d{2}):(\d{2}))?$/.exec(raw);
+    if (!match || (!match[1] && !match[2]) || raw.includes('T') && !match[2] ||
+        +match[2] > 23 || +match[3] > 59 || +match[4] > 59 ||
+        +match[6] > 14 || +match[7] > 59 || (+match[6] === 14 && +match[7] !== 0)) invalid();
+    if (match[1]) {
+      const parsed = new Date(match[1] + 'T00:00:00Z');
+      if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== match[1]) invalid();
+    }
+    return raw;
+  }
+
+  function valueOf(cell, strings) {
+    if (one(cell, 'f')) return formula;
+    const type = cell.getAttribute('t') || 'n';
+    const value = one(cell, 'v');
+    if (type === 'inlineStr') {
+      const inline = one(cell, 'is');
+      if (value) invalid();
+      return inline ? plainText(inline) : null;
+    }
+    if (!value) return null;
+    const raw = value.textContent;
+    if (type === 'e') return cellError;
+    if (type === 's') {
+      if (!/^\d+$/.test(raw) || !strings || Number(raw) >= strings.length) invalid();
+      return strings[Number(raw)];
+    }
+    if (type === 'str') return unescapeText(raw);
+    if (type === 'd') return isoValue(raw);
+    if (type === 'b') return boolean(raw.trim());
+    if (type !== 'n' || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?$/.test(raw.trim())) invalid();
+    const n = Number(raw);
+    if (!Number.isFinite(n)) invalid();
+    return n;
+  }
+
+  function rowsOf(root, strings, budget) {
+    const rows = [];
+    const rowNumbers = new Set();
+    let previous = 0;
+    for (const row of children(one(root, 'sheetData', true), 'row')) {
+      const attr = row.getAttribute('r');
+      const number = attr == null ? previous + 1 : Number(attr);
+      if ((attr != null && !/^\d+$/.test(attr)) || number < 1 || number > 1048576 || rowNumbers.has(number)) invalid();
+      rowNumbers.add(number);
+      previous = number;
+      const values = [];
+      let column = -1;
+      for (const cell of children(row, 'c')) {
+        const address = cell.getAttribute('r');
+        if (address != null) {
+          const match = /^([A-Z]{1,3})([1-9]\d{0,6})$/.exec(address);
+          if (!match || Number(match[2]) !== number) invalid();
+          column = 0;
+          for (const ch of match[1]) column = column * 26 + ch.charCodeAt(0) - 64;
+          column--;
+        } else column++;
+        if (column > 16383 || Object.hasOwn(values, column)) invalid();
+        if (column >= values.length) {
+          budget.slots += column + 1 - values.length;
+          if (budget.slots > 2000000) tooLarge();
+        }
+        const value = valueOf(cell, strings);
+        if (typeof value === 'string') {
+          budget.characters += value.length;
+          if (value.length > 32767) invalid();
+          if (budget.characters > 32 * MiB) tooLarge();
+        }
+        values[column] = value;
+      }
+      // Preserve missing cells as null without allocating arrays for unrepresented rows.
+      for (let i = 0; i < values.length; i++) if (values[i] === undefined) values[i] = null;
+      rows.push({number, values});
+      if (++budget.rows > 100000) tooLarge();
+    }
+    return rows.sort((a, b) => a.number - b.number);
+  }
+
+  // Convert a whole Excel day, including the 1904 calendar but excluding the fictitious 1900-02-29.
+  function date(serial, date1904 = false) {
+    if (!Number.isSafeInteger(serial) || serial < 0 || serial > 2958465 || (!date1904 && serial === 60)) {
+      throw new RangeError('엑셀 날짜의 일련번호를 확인해 주세요.');
+    }
+    const epoch = date1904 ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, 31);
+    const days = !date1904 && serial > 60 ? serial - 1 : serial;
+    const result = new Date(epoch + days * 86400000);
+    if (result.getUTCFullYear() > 9999) throw new RangeError('엑셀 날짜의 범위를 확인해 주세요.');
+    return result.toISOString().slice(0, 10);
+  }
+
+  // List all names, parse only requested worksheets. Each result row carries its 1-based
+  // Excel row number and a 0-based array of column values. Formulas/errors are markers,
+  // never evaluated. The importer decides which columns may be read as diary fields.
+  async function read(file, wantedSheets) {
+    if (!(file instanceof Blob) || file.size < 22) invalid();
+    if (file.size > maxFile) tooLarge();
+    const wanted = wantedSheets == null ? null : new Set(wantedSheets);
+    const archive = new Uint8Array(await file.arrayBuffer());
+    try {
+      const entries = zipEntries(archive);
+      const openXml = async (path, tag, namespaces = sheetNamespaces) =>
+        xml(await partBytes(archive, entries.get(path)), tag, namespaces);
+      const types = await openXml('[Content_Types].xml', 'Types', [contentNamespace]);
+      const byPart = new Map();
+      const byExtension = new Map();
+      for (const node of types.children) {
+        if (node.namespaceURI !== contentNamespace) continue;
+        const isPart = node.localName === 'Override';
+        if (!isPart && node.localName !== 'Default') invalid();
+        const map = isPart ? byPart : byExtension;
+        const key = node.getAttribute(isPart ? 'PartName' : 'Extension');
+        const type = node.getAttribute('ContentType');
+        if (!key || !type || map.has(key)) invalid();
+        map.set(key, type);
+      }
+      const typeOf = part => byPart.get('/' + part) || byExtension.get(part.split('.').pop());
+      const rootLinks = relations(await openXml('_rels/.rels', 'Relationships', [packageNamespace]), '');
+      const path = partByType(rootLinks, 'officeDocument');
+      if (typeOf(path) !== spreadsheetType + 'sheet.main+xml') invalid();
+      const workbook = await openXml(path, 'workbook');
+      const slash = path.lastIndexOf('/') + 1;
+      const relsPath = path.slice(0, slash) + '_rels/' + path.slice(slash) + '.rels';
+      const links = relations(await openXml(relsPath, 'Relationships', [packageNamespace]), path);
+      const date1904 = boolean(one(workbook, 'workbookPr')?.getAttribute('date1904') ?? '0');
+      const names = [];
+      const lowerNames = new Set();
+      const sheets = new Map();
+      const budget = {rows: 0, slots: 0, characters: 0};
+      const sharedPath = partByType(links, 'sharedStrings', false);
+      let shared;
+      for (const sheet of children(one(workbook, 'sheets', true), 'sheet')) {
+        const name = unescapeText(sheet.getAttribute('name') || '');
+        if (!name || name.length > 31 || lowerNames.has(name.toLowerCase())) invalid();
+        names.push(name);
+        lowerNames.add(name.toLowerCase());
+        if (wanted && !wanted.has(name)) continue;
+        const id = relNamespaces.map(ns => sheet.getAttributeNS(ns, 'id')).find(Boolean);
+        const link = links.get(id);
+        if (!isType(link, 'worksheet') || !link.path) invalid();
+        if (!shared && sharedPath) {
+          if (typeOf(sharedPath) !== spreadsheetType + 'sharedStrings+xml') invalid();
+          shared = children(await openXml(sharedPath, 'sst'), 'si').map(plainText);
+        }
+        const sheetPath = link.path();
+        if (typeOf(sheetPath) !== spreadsheetType + 'worksheet+xml') invalid();
+        sheets.set(name, rowsOf(await openXml(sheetPath, 'worksheet'), shared, budget));
+      }
+      if (!names.length) invalid();
+      return {date1904, sheets, names};
+    } catch (error) {
+      if (error instanceof RangeError && /^[가-힣]/.test(error.message)) throw error;
+      invalid();
+    }
+  }
+
+  window.HaruXlsxReader = Object.freeze({read, date});
+})();
+
+</script>
+<script>
+(() => {
+  'use strict';
+
+  const definitions = globalThis.DiarySheets.definitions;
+  const sheetKeys = ['daily', 'events', 'weekly', 'monthly'];
+  const sheetNames = Object.freeze(sheetKeys.map(key => definitions[key].name));
+  const dayPrefix = 'three-b-diary.v1.day.';
+  const weeklyPrefix = 'harugyeol.weekly-note.';
+  const monthlyPrefix = 'harugyeol.monthly-note.';
+  const dailyFields = ['scene', 'why', 'breath', 'brain', 'body', 'sleep', 'steps', 'work', 'discovery', 'question', 'experiment'];
+
+  function blank(value) { return value == null || (typeof value === 'string' && !value.trim()); }
+
+  function issue(sheet, row, message) {
+    return new RangeError(sheet.name + ' 시트 ' + row + '행에서 ' + message);
+  }
+
+  function readCell(sheet, row, index, fn) {
+    try { return fn(row.values[index]); }
+    catch (error) { throw issue(sheet, row.number, '‘' + sheet.columns[index].header + '’ 값을 확인해 주세요. ' + error.message); }
+  }
+
+  // DiaryWorkbook continues long text on the immediately following worksheet
+  // row, possibly splitting one UTF-16 unit early to keep an emoji intact.
+  function canContinue(last, next) {
+    return typeof last === 'string' && typeof next === 'string' &&
+      (last.length === 32767 || (last.length === 32766 && /^[\uD800-\uDBFF][\uDC00-\uDFFF]/.test(next)));
+  }
+
+  function* bodyRows(sheet, rows) {
+    const headerIndex = rows.findIndex(row => row.values.some(value => !blank(value)));
+    if (headerIndex < 0) throw issue(sheet, 1, '열 제목을 찾을 수 없어요.');
+    const header = rows[headerIndex];
+    const indexes = sheet.columns.map(column => {
+      if (column.role === 'reference') return -1;
+      const matches = [];
+      header.values.forEach((value, i) => {
+        if (typeof value === 'string' && value.trim().normalize('NFC') === column.header) matches.push(i);
+      });
+      if (matches.length > 1) throw issue(sheet, header.number, '‘' + column.header + '’ 열 제목이 두 번 이상 나와요.');
+      if (!matches.length && column.role === 'required') {
+        throw issue(sheet, header.number, '필수 열 제목 ‘' + column.header + '’을 찾을 수 없어요.');
+      }
+      return matches[0] ?? -1;
+    });
+
+    let previous;
+    let lastValues;
+    let lastNumber;
+    for (let i = headerIndex + 1; i < rows.length; i++) {
+      const {number, values: cells} = rows[i];
+      const values = indexes.map(column => column < 0 ? null : cells[column] ?? null);
+      for (let col = 0; col < values.length; col++) {
+        const cell = values[col];
+        if (cell != null && !['string', 'boolean', 'number'].includes(typeof cell)) {
+          const why = cell.formula ? '셀에 수식이 있어요. 계산된 값을 직접 입력해 주세요.' : '셀의 엑셀 오류를 수정해 주세요.';
+          throw issue(sheet, number, '‘' + sheet.columns[col].header + '’ ' + why);
+        }
+      }
+
+      const filled = values.flatMap((v, col) => v != null && v !== '' ? [col] : []);
+      if (previous && number === lastNumber + 1 && blank(values[0]) && filled.length &&
+          filled.every(col => sheet.columns[col].format === 'text' && canContinue(lastValues[col], values[col]))) {
+        for (const col of filled) previous.values[col] += values[col];
+      } else {
+        if (previous) yield previous;
+        previous = values.every(blank) ? null : {number, values: [...values]};
+      }
+      lastNumber = number;
+      lastValues = values;
+    }
+    if (previous) yield previous;
+  }
+
+  function day(value, date1904) {
+    if (typeof value === 'number') return globalThis.HaruXlsxReader.date(value, date1904);
+    const match = typeof value === 'string' && /^(\d{4}-\d{2}-\d{2})(?:T00:00(?::00(?:\.0+)?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?)?$/i.exec(value.trim());
+    if (!match) throw new RangeError('날짜는 연-월-일 형식이나 시간이 없는 엑셀 날짜로 입력해 주세요.');
+    return globalThis.DiaryData.shift(match[1], 0);
+  }
+
+  function month(value, date1904) {
+    if (typeof value === 'string' && /^\d{4}-(?:0[1-9]|1[0-2])$/.test(value.trim())) return value.trim();
+    try { return day(value, date1904).slice(0, 7); }
+    catch { throw new RangeError('월은 연-월 형식이나 엑셀 날짜로 입력해 주세요.'); }
+  }
+
+  function clock(value) {
+    if (blank(value)) return '';
+    if (typeof value === 'number' && value >= 0 && value < 1) {
+      const raw = value * 1440;
+      const minutes = Math.round(raw);
+      if (minutes < 1440 && Math.abs(raw - minutes) < 1e-7) {
+        return String(Math.floor(minutes / 60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0');
+      }
+    }
+    if (typeof value === 'string') {
+      const match = /^(\d|[01]\d|2[0-3]):([0-5]\d)(?::00(?:\.0+)?)?$/.exec(value.trim());
+      if (match) return match[1].padStart(2, '0') + ':' + match[2];
+    }
+    throw new RangeError('24시간제 시:분까지 입력해 주세요. 예를 들어 오전 9시 5분은 09:05예요.');
+  }
+
+  function text(value) {
+    if (blank(value)) return '';
+    if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE';
+    return String(value);
+  }
+
+  function numeric(value) {
+    if (blank(value)) return null;
+    if (typeof value === 'number' && Number.isFinite(value)) return value;
+    if (typeof value === 'string' && /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value.trim()) &&
+        Number.isFinite(Number(value))) return Number(value);
+    throw new RangeError('숫자로 입력해 주세요.');
+  }
+
+  function unique(seen, key, sheet, row) {
+    if (seen.has(key)) throw issue(sheet, row.number, seen.get(key) + '행과 같은 날짜 또는 기간이 반복돼요. 한 행으로 합쳐 주세요.');
+    seen.set(key, row.number);
+  }
+
+  function parse(workbook) {
+    const data = globalThis.DiaryData;
+    const records = new Map();
+    const days = new Map();
+    const activities = new Map();
+    const eventOnly = new Set();
+    const counts = {days: 0, events: 0, weeks: 0, months: 0};
+    let found = false;
+
+    for (const key of sheetKeys) {
+      const sheet = definitions[key];
+      const rows = workbook.sheets.get(sheet.name);
+      if (!rows) continue;
+      found = true;
+      const seen = new Map();
+      for (const row of bodyRows(sheet, rows)) {
+        const period = readCell(sheet, row, 0, value =>
+          key === 'monthly' ? month(value, workbook.date1904) : day(value, workbook.date1904));
+        if (key !== 'events') unique(seen, period, sheet, row);
+        if (key === 'daily') {
+          const entry = {};
+          dailyFields.forEach((field, i) => {
+            const col = i + 1;
+            if (field === 'sleep' || field === 'steps') {
+              entry[field] = readCell(sheet, row, col, value =>
+                data.normalize({[field]: numeric(value)})[field]);
+            } else entry[field] = text(row.values[col]);
+          });
+          if (data.hasContent(entry)) days.set(period, data.normalize(entry));
+        } else if (key === 'events') {
+          const order = readCell(sheet, row, 1, value => {
+            const n = numeric(value);
+            if (n != null && (!Number.isSafeInteger(n) || n < 1)) throw new RangeError('순서는 1 이상의 정수로 입력해 주세요.');
+            return n;
+          });
+          const time = readCell(sheet, row, 2, clock);
+          const activity = text(row.values[3]);
+          if (!time && !activity.trim()) continue;
+          if (!activities.has(period)) activities.set(period, {orders: new Map(), events: []});
+          const group = activities.get(period);
+          if (order != null) {
+            if (group.orders.has(order)) throw issue(sheet, row.number, group.orders.get(order) + '행과 같은 날짜에 같은 순서가 있어요.');
+            group.orders.set(order, row.number);
+          }
+          group.events.push({order, row: row.number, event: {time, text: activity}});
+          counts.events++;
+        } else if (key === 'weekly') {
+          if (new Date(period + 'T00:00:00Z').getUTCDay() !== 1) throw issue(sheet, row.number, '시작일을 해당 주의 월요일로 입력해 주세요.');
+          if (!blank(row.values[1])) {
+            readCell(sheet, row, 1, value => {
+              if (day(value, workbook.date1904) !== data.shift(period, 6)) throw new RangeError('시작일부터 6일 뒤인 일요일로 입력해 주세요.');
+            });
+          }
+          const note = text(row.values[2]);
+          if (note.trim()) { records.set(weeklyPrefix + period, note); counts.weeks++; }
+        } else {
+          const note = text(row.values[1]);
+          if (note.trim()) { records.set(monthlyPrefix + period, note); counts.months++; }
+        }
+      }
+    }
+    if (!found) throw new RangeError('가져올 기록 시트를 찾지 못했어요. 하루결 엑셀 양식의 시트 이름을 확인해 주세요.');
+    for (const [date, group] of activities) {
+      if (!days.has(date)) { eventOnly.add(dayPrefix + date); days.set(date, data.normalize()); }
+      group.events.sort((a, b) => {
+        if (a.order == null && b.order == null) return a.row - b.row;
+        if (a.order == null) return 1;
+        if (b.order == null) return -1;
+        return a.order - b.order;
+      });
+      days.get(date).events = group.events.map(item => item.event);
+    }
+    for (const [date, entry] of days) records.set(dayPrefix + date, JSON.stringify(entry));
+    counts.days = days.size;
+    const hasPhotoSheet = workbook.names?.includes(definitions.photos.name) || workbook.sheets.has(definitions.photos.name);
+    return {records, eventOnly, counts, hasPhotoSheet};
+  }
+
+  globalThis.HaruImportData = Object.freeze({sheetNames, parse});
+})();
+
+</script>
+<script>
+(() => {
+  'use strict';
+
+  const storage = window.AccountStorage;
+  const plans = new WeakMap();
+  const destinations = new WeakMap();
+  const prefixes = {
+    daily: 'three-b-diary.v1.day.',
+    weekly: 'harugyeol.weekly-note.',
+    monthly: 'harugyeol.monthly-note.'
+  };
+
+  function stale() {
+    const error = new Error('미리보기 이후 열어 둔 기록이 바뀌었어요. 파일을 다시 선택해 내용을 확인해 주세요.');
+    error.name = 'StaleImportError';
+    return error;
+  }
+
+  function scope() {
+    const state = window.HaruAccount?.getState();
+    if (!state?.readyToEdit || state.closingPrivateView || document.getElementById('main').inert ||
+        typeof window.haruCanLeaveDiary !== 'function') {
+      throw new Error('다이어리를 연 뒤에 파일을 불러올 수 있어요. 설정에서 계정과 저장 상태를 확인해 주세요.');
+    }
+    return {owner: state.user?.id || null, store: storage.photoDatabaseName()};
+  }
+
+  function checkScope(before) {
+    const after = scope();
+    if (after.owner !== before.owner || after.store !== before.store) throw stale();
+  }
+
+  function destination(logical) {
+    for (const [view, prefix] of Object.entries(prefixes)) {
+      if (logical.startsWith(prefix)) return {view, key: logical.slice(prefix.length)};
+    }
+    throw new Error('이 파일에서 불러올 기록의 종류를 확인할 수 없어요.');
+  }
+
+  function overlayDay(stored, incoming) {
+    // Older diary entries may omit fields or use numbers instead of numeric strings.
+    // Compare their normalized values; keep extra properties when writing an update.
+    const original = JSON.parse(stored);
+    if (!original || typeof original !== 'object' || Array.isArray(original)) throw new TypeError();
+    const current = window.DiaryData.normalize(original);
+    const edited = JSON.parse(incoming);
+    const merged = {...original};
+    let changed = false;
+    for (const [field, value] of Object.entries(edited)) {
+      if (field === 'events') {
+        if (!value.length || JSON.stringify(value) === JSON.stringify(current.events)) continue;
+      } else if (!value.trim() || value === current[field]) continue;
+      merged[field] = value;
+      changed = true;
+    }
+    return changed ? JSON.stringify(merged) : stored;
+  }
+
+  async function preview(file) {
+    const source = scope();
+    const workbook = await window.HaruXlsxReader.read(file, window.HaruImportData.sheetNames);
+    const input = window.HaruImportData.parse(workbook);
+    checkScope(source);
+    const expected = new Map();
+    const updates = new Map();
+    const conflicts = [];
+    let added = 0;
+    for (const [logical, incoming] of input.records) {
+      const current = storage.records.getItem(logical);
+      expected.set(logical, current);
+      const target = destination(logical);
+      let content = incoming;
+      if (current !== null && target.view === 'daily') {
+        try { content = overlayDay(current, incoming); }
+        catch { throw new Error(target.key + '에 저장된 일기를 읽을 수 없어 불러오기를 중단했어요.'); }
+      }
+      if (content === current) continue;
+      const overlaps = current !== null && current.trim() !== '';
+      if (overlaps) conflicts.push(target);
+      else added++;
+      updates.set(logical, {content, overlaps});
+    }
+    const summary = {counts: input.counts, added, overlaps: conflicts.length, conflicts,
+      unchanged: expected.size - updates.size, hasPhotoSheet: input.hasPhotoSheet, owner: source.owner};
+    plans.set(summary, {source, expected, updates, busy: false});
+    return summary;
+  }
+
+  // Prefer a changed daily record, then a weekly or monthly note. Within each
+  // type choose the latest period, even when the worksheet was sorted differently.
+  function firstRecord(keys) {
+    const latest = {};
+    for (const logical of keys) {
+      const {view, key} = destination(logical);
+      if (!latest[view] || latest[view] < key) latest[view] = key;
+    }
+    for (const view of Object.keys(prefixes)) {
+      if (latest[view]) return {view, key: latest[view]};
+    }
+    return null;
+  }
+
+  async function apply(summary, mode) {
+    const plan = plans.get(summary);
+    if (!plan || plan.busy || !['keep', 'replace'].includes(mode)) throw stale();
+    plan.busy = true;
+    try {
+      checkScope(plan.source);
+      if (!window.haruCanLeaveDiary()) throw new Error('입력 중인 기록을 먼저 저장한 뒤 불러와 주세요.');
+      const changes = new Map();
+      for (const [logical, item] of plan.updates) {
+        if (mode === 'replace' || !item.overlaps) changes.set(logical, item.content);
+      }
+      const applied = await storage.commitRecords(changes, plan.expected, () => checkScope(plan.source));
+      const first = firstRecord(changes.size ? changes.keys() : plan.expected.keys());
+      if (first) destinations.set(first, plan.source);
+      plans.delete(summary);
+      return {applied, skipped: plan.expected.size - applied, first, owner: plan.source.owner};
+    } catch (error) {
+      if (error.name === 'StaleImportError') { plans.delete(summary); throw stale(); }
+      if (error.name === 'QuotaExceededError') {
+        throw new Error('이 기기의 저장 공간이 부족해 파일을 불러오지 못했어요. 여유 공간을 확보한 뒤 다시 시도해 주세요.');
+      }
+      throw error;
+    } finally { plan.busy = false; }
+  }
+
+  function open(target) {
+    const original = destinations.get(target);
+    if (!original) throw stale();
+    checkScope(original);
+    window.openImportedDiaryRecord(target);
+  }
+
+  window.DiaryImport = Object.freeze({preview, apply, open});
 })();
 
 </script>
@@ -4774,13 +5828,18 @@ window.validAccountManifest = validManifest;
       refresh();
     }
   }
+  function isSettingsRoute() {
+    return location.hash === '#settings' || location.hash === '#settings/import';
+  }
   function followRoute() {
-    if (location.hash === '#settings') openSettings();
-    else if (dialog.open) dialog.close();
+    if (isSettingsRoute()) {
+      openSettings();
+      if (location.hash === '#settings/import') byId('import-xlsx-title').focus();
+    } else if (dialog.open) dialog.close();
   }
   openButton.hidden = false;
   openButton.addEventListener('click', () => {
-    if (isWebPage && location.hash !== '#settings') {
+    if (isWebPage && !isSettingsRoute()) {
       try { history.pushState({...history.state, harugyeolSettings: true}, '', '#settings'); }
       catch { /* Some embedded viewers restrict history. The dialog still works. */ }
     }
@@ -4788,7 +5847,7 @@ window.validAccountManifest = validManifest;
   });
   byId('app-settings-close').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => {
-    if (dialog.open || location.hash !== '#settings') return;
+    if (dialog.open || !isSettingsRoute()) return;
     if (history.state?.harugyeolSettings) history.back();
     else {
       const url = new URL(location.href);
@@ -5222,6 +6281,208 @@ window.validAccountManifest = validManifest;
   window.addEventListener('online', render);
   window.addEventListener('offline', render);
   render();
+})();
+
+</script>
+<script>
+(() => {
+  'use strict';
+
+  const byId = id => document.getElementById(id);
+  const dialog = byId('app-settings');
+  const fileInput = byId('import-xlsx-file');
+  const template = byId('import-xlsx-template');
+  const previewBox = byId('import-xlsx-preview');
+  const duplicates = byId('import-xlsx-duplicates');
+  const mode = byId('import-xlsx-mode');
+  const status = byId('import-xlsx-status');
+  const apply = byId('import-xlsx-apply');
+  const cancel = byId('import-xlsx-cancel');
+  const open = byId('import-xlsx-open');
+  const account = window.HaruAccount;
+  let version = 0;
+  let owner = null;
+  let preview = null;
+  let result = null;
+  let reading = false;
+  let applying = false;
+
+  function currentOwner() { return account?.getState().user?.id || null; }
+  function ready() {
+    return Boolean(window.DiaryImport) && typeof window.haruCanLeaveDiary === 'function' &&
+      !document.body.inert && !byId('main').inert && account?.getState().readyToEdit === true;
+  }
+
+  function tell(text, error = false) {
+    status.textContent = text;
+    status.toggleAttribute('data-error', error);
+  }
+
+  function clearSelection() {
+    ++version;
+    preview = null;
+    result = null;
+    reading = false;
+    fileInput.value = '';
+    mode.value = 'keep';
+    duplicates.querySelector('details').open = false;
+    byId('import-xlsx-conflicts').textContent = '';
+    previewBox.hidden = true;
+    tell('');
+  }
+
+  function controls() {
+    const allowed = ready();
+    if ((reading || preview || result) && (!allowed || owner !== currentOwner())) {
+      clearSelection();
+      tell('열어 둔 기록이 바뀌었어요. 가져올 위치를 확인한 뒤 파일을 다시 선택해 주세요.');
+    }
+    const user = account?.getState().user;
+    const scope = !allowed ? '기록을 열면 가져올 위치를 확인할 수 있어요.' :
+      (user ? (user.email ? user.email + ' 계정' : '현재 계정') + '에 가져와요. 적용한 기록은 이 기기에 저장된 뒤 계정과 동기화돼요.' :
+        '이 브라우저의 게스트 기록에 가져와요.');
+    byId('import-xlsx-scope').textContent = scope;
+    fileInput.disabled = !allowed || applying;
+    template.disabled = typeof window.DiarySheets?.downloadTemplate !== 'function';
+    cancel.hidden = !reading && !preview;
+    cancel.disabled = applying;
+    apply.hidden = !preview;
+    apply.disabled = !allowed || applying || !preview ||
+      (preview.counts.days + preview.counts.events + preview.counts.weeks + preview.counts.months === 0);
+    mode.disabled = applying;
+    open.hidden = !result?.first;
+    open.disabled = !allowed || applying;
+  }
+
+  function showPolicy() {
+    byId('import-xlsx-policy').textContent = mode.value === 'replace'
+      ? '겹치는 날짜는 파일에 값이 있는 칸만 바꿔요. 0은 입력한 값이고, 빈칸은 기존 값을 유지해요. 시간 기록이 있는 날짜는 그날 활동 목록 전체를 파일 순서대로 바꿔요. 회고는 파일에 메모가 있을 때만 바꿔요.'
+      : '내용이 겹치는 날짜의 일기와 시간 기록, 같은 기간의 회고는 각각 기존 기록을 유지해요. 새 날짜와 새 회고만 가져와요.';
+  }
+
+  function showPreview() {
+    const {counts, added, overlaps, unchanged, conflicts, hasPhotoSheet} = preview;
+    byId('import-xlsx-days').textContent = counts.days + '일';
+    byId('import-xlsx-events').textContent = counts.events + '건';
+    byId('import-xlsx-weeks').textContent = counts.weeks + '건';
+    byId('import-xlsx-months').textContent = counts.months + '건';
+    byId('import-xlsx-totals').textContent = '새 기록 ' + added + '건 · 내용이 다른 기존 기록 ' + overlaps +
+      '건 · 내용이 같은 기록 ' + unchanged + '건';
+    byId('import-xlsx-photos').hidden = !hasPhotoSheet;
+    duplicates.hidden = overlaps === 0;
+    const names = {daily: '일간', weekly: '주간', monthly: '월간'};
+    byId('import-xlsx-conflicts').textContent = conflicts.map(item => names[item.view] + ' · ' + item.key).join('\n');
+    showPolicy();
+    previewBox.hidden = false;
+  }
+
+  function stillSelected(token) {
+    return token === version && dialog.open && ready() && owner === currentOwner();
+  }
+
+  template.addEventListener('click', async () => {
+    try {
+      await window.DiarySheets.downloadTemplate();
+      tell('엑셀 양식 다운로드를 시작했어요.');
+    } catch {
+      tell('엑셀 양식을 다운로드하지 못했어요. 잠시 후 다시 시도해 주세요.', true);
+    }
+  });
+
+  fileInput.addEventListener('change', async () => {
+    const file = fileInput.files[0];
+    if (!file || applying || !ready()) return;
+    // Reset the old preview without clearing the newly selected native file.
+    ++version;
+    preview = null;
+    result = null;
+    mode.value = 'keep';
+    duplicates.querySelector('details').open = false;
+    previewBox.hidden = true;
+    owner = currentOwner();
+    const token = version;
+    reading = true;
+    controls();
+    tell('엑셀 파일의 기록을 확인하고 있어요.');
+    try {
+      if (!/\.xlsx$/i.test(file.name)) throw new Error('.xlsx 형식의 엑셀 파일을 선택해 주세요.');
+      const next = await window.DiaryImport.preview(file);
+      if (!stillSelected(token)) return;
+      if (next.owner !== owner) throw new Error('가져올 위치가 바뀌었어요. 파일을 다시 선택해 주세요.');
+      preview = next;
+      showPreview();
+      tell(next.added || next.overlaps || next.unchanged ? '내용을 확인한 뒤 가져오기를 적용해 주세요.' : '가져올 기록이 없어요.');
+    } catch (error) {
+      if (!stillSelected(token)) return;
+      clearSelection();
+      tell(error.message || '파일을 읽을 수 없어요. 하루결 엑셀 양식을 확인해 주세요.', true);
+    } finally {
+      if (token === version) reading = false;
+      controls();
+    }
+  });
+
+  mode.addEventListener('change', showPolicy);
+  cancel.addEventListener('click', () => {
+    if (applying) return;
+    clearSelection();
+    controls();
+    tell('가져오기를 취소했어요.');
+    fileInput.focus();
+  });
+
+  apply.addEventListener('click', async () => {
+    if (apply.disabled || !preview || !ready() || owner !== currentOwner()) return;
+    const token = version;
+    applying = true;
+    controls();
+    tell('기록을 가져오고 있어요.');
+    try {
+      const saved = await window.DiaryImport.apply(preview, mode.value === 'replace' ? 'replace' : 'keep');
+      if (!stillSelected(token) || saved.owner !== owner) return;
+      clearSelection();
+      result = saved;
+      open.textContent = saved.applied ? '가져온 기록 열기' : '기존 기록 열기';
+      const savedText = saved.applied ? '기록 ' + saved.applied + '건을 저장했어요.' : '새로 저장한 기록이 없어요.';
+      tell(savedText + (saved.skipped ? ' 건너뛴 기록은 ' + saved.skipped + '건이에요.' : ''));
+    } catch (error) {
+      if (!stillSelected(token)) return;
+      if (error.name === 'StaleImportError') {
+        clearSelection();
+        tell('미리보기 이후 기록이 바뀌었어요. 파일을 다시 선택해 최신 기록과 비교해 주세요.', true);
+      } else if (error.name === 'QuotaExceededError') {
+        tell('이 브라우저의 저장 공간이 부족해요. 저장 공간을 확인한 뒤 다시 시도해 주세요.', true);
+      } else {
+        tell(error.message || '기록을 가져오지 못했어요. 저장 상태를 확인해 주세요.', true);
+      }
+    } finally {
+      applying = false;
+      controls();
+    }
+  });
+
+  open.addEventListener('click', async () => {
+    if (!result?.first || !ready() || owner !== currentOwner()) return;
+    try { await window.DiaryImport.open(result.first); }
+    catch (error) {
+      if (error.name === 'StaleImportError') { clearSelection(); controls(); }
+      tell(error.message || '기록을 열지 못했어요. 다이어리에서 날짜를 확인해 주세요.', true);
+    }
+  });
+
+  dialog.addEventListener('close', () => {
+    if (!dialog.open) { clearSelection(); controls(); }
+  });
+  window.addEventListener('haru:account', controls);
+  window.addEventListener('harugyeol:cache-restored', () => {
+    if (reading || preview || result) {
+      clearSelection();
+      tell('기록이 새로 동기화됐어요. 파일을 다시 선택해 최신 기록과 비교해 주세요.');
+    }
+    controls();
+  });
+  if (account?.ready) Promise.resolve(account.ready).then(controls, controls);
+  controls();
 })();
 
 </script>

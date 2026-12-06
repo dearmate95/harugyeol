@@ -1,7 +1,7 @@
 "$schema" = "https://open-api.netlify.com/netlify.schema.json"
 
 [build]
-  command = "python3 src/build.py && mkdir -p dist && cp -R pwa/. dist/ && cp pwa/manifest.json dist/manifest.webmanifest && cp '하루결.html' dist/index.html"
+  command = "python3 src/build.py && mkdir -p dist && cp -R pwa/. dist/ && cp pwa/manifest.json dist/manifest.webmanifest && cp '하루결.html' dist/index.html && node src/build-template.cjs"
   publish = "dist"
 
 [build.environment]
@@ -14,3 +14,8 @@
   for = "/sw.js"
   [headers.values]
     Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/harugyeol-template.xlsx"
+  [headers.values]
+    Content-Disposition = "attachment; filename=harugyeol-template.xlsx; filename*=UTF-8''%ED%95%98%EB%A3%A8%EA%B2%B0-%EA%B8%B0%EB%A1%9D-%EC%9E%85%EB%A0%A5%EC%96%91%EC%8B%9D.xlsx"

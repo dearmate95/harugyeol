@@ -90,6 +90,44 @@
 #app-download { display: inline-flex; text-decoration: none; }
 #app-file-download p { margin-top: 5px; font-size: 12px; }
 #export-status:not(:empty) { margin-top: 6px; }
+#import-xlsx-template, #import-xlsx-open { margin-top: 10px; }
+.import-xlsx-label { display: block; margin: 12px 0 5px; font-weight: 600; font-size: 14px; }
+#import-xlsx-file, #import-xlsx-mode {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--sheet);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+#import-xlsx-file { padding: 4px; }
+#import-xlsx-file::file-selector-button {
+  padding: 5px 10px;
+  margin-right: 8px;
+  min-height: 32px;
+  border: 0;
+  border-radius: 3px;
+  background: #edf1e7;
+  color: var(--forest);
+  font: inherit;
+  cursor: pointer;
+}
+#import-xlsx-mode { padding: 6px 9px; font-size: 16px; }
+#import-xlsx-file:focus-visible, #import-xlsx-mode:focus-visible { outline: 2px solid #5d7b55; outline-offset: 2px; }
+#import-xlsx-scope { overflow-wrap: anywhere; }
+#import-xlsx-preview { margin-top: 13px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 6px; }
+#import-xlsx-preview h4 { margin: 0; color: var(--forest); font-size: 15px; }
+.import-xlsx-counts { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 14px; margin: 9px 0; }
+.import-xlsx-counts div { display: flex; align-items: baseline; justify-content: space-between; gap: 5px; font-size: 13px; }
+.import-xlsx-counts dd { margin: 0; font-weight: 600; }
+#import-xlsx-duplicates { margin-top: 10px; }
+#import-xlsx-duplicates summary { color: var(--forest); font-size: 14px; }
+#import-xlsx-conflicts { max-height: 8rem; overflow: auto; white-space: pre-line; }
+#import-xlsx-status:not(:empty) { margin-top: 8px; color: var(--forest); }
+#import-xlsx-status[data-error]:not(:empty) { color: #903e30; }
 #reminder-form { margin-top: 13px; }
 #reminder-form label { display: inline-block; margin-right: 9px; font-size: 14px; }
 #reminder-time {

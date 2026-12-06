@@ -324,8 +324,8 @@
     return true;
   }
 
-  function switchView(next) {
-    if (view === next || !finishEdits()) return;
+  function switchView(next, period) {
+    if ((view === next && !period) || !finishEdits()) return;
     if (view === 'refs') window.clearReferences();
     if (view !== 'daily') byId(view + '-view').replaceChildren();
     view = next;
@@ -337,11 +337,23 @@
       else button.removeAttribute('aria-current');
     });
     drawHero();
-    if (next === 'weekly') window.renderWeekly(byId('weekly-view'), data.reviewWeek(data.today()), openDate);
-    if (next === 'monthly') window.renderMonthly(byId('monthly-view'), data.reviewMonth(data.today()), openDate);
+    if (next === 'weekly') window.renderWeekly(byId('weekly-view'), period || data.reviewWeek(data.today()), openDate);
+    if (next === 'monthly') window.renderMonthly(byId('monthly-view'), period || data.reviewMonth(data.today()), openDate);
     if (next === 'refs') window.renderReferences(byId('refs-view'));
     window.scrollTo({top: 0, behavior: 'instant'});
   }
+
+  window.openImportedDiaryRecord = ({view, key}) => {
+    if (!window.haruCanLeaveDiary()) return;
+    const dialog = byId('app-settings');
+    if (dialog.open) dialog.close();
+    if (view === 'daily') openDate(key);
+    else switchView(view, key);
+    const heading = byId('page-title');
+    heading.tabIndex = -1;
+    heading.focus({preventScroll: true});
+    window.scrollTo({top: 0, behavior: 'instant'});
+  };
 
   daily.addEventListener('input', event => {
     if (!event.target.matches('[data-field], .event-row input')) return;
@@ -400,7 +412,6 @@
         loadDay(data.get(selected));
       }
     }
-    if (view === 'refs' && restored) window.renderReferences(byId('refs-view'));
     if (view !== 'weekly' && view !== 'monthly') return;
     const container = byId(view + '-view');
     const note = container.querySelector('.wk-note-input');
@@ -410,16 +421,35 @@
     const render = view === 'weekly' ? window.renderWeekly : window.renderMonthly;
     render(container, period, openDate);
   }
-  function refreshSafely(key, restored) {
-    try { refreshRecords(key, restored); }
+  function refreshSafely(key, restored, refreshPhotos = restored) {
+    try {
+      refreshRecords(key, restored);
+      if (view === 'refs' && refreshPhotos) window.renderReferences(byId('refs-view'));
+    }
     catch { unavailable(); }
   }
+  let refreshTimer;
+  let pendingKey;
   window.addEventListener('storage', event => {
     if (event.storageArea && event.storageArea !== localStorage) return;
-    if (event.key === null) { refreshSafely(null, true); return; }
+    if (event.key === null) {
+      clearTimeout(refreshTimer);
+      pendingKey = undefined;
+      refreshSafely(null, true);
+      return;
+    }
     const key = window.AccountStorage ? window.AccountStorage.logicalKey(event.key) : event.key;
-    if (key) refreshSafely(key);
+    if (!key) return;
+    // A large import writes many compatibility keys. Redraw once for the
+    // group instead of rebuilding the calendar for every imported row.
+    pendingKey = pendingKey === undefined || pendingKey === key ? key : null;
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(() => {
+      refreshSafely(pendingKey, false);
+      pendingKey = undefined;
+    }, 40);
   });
+  window.addEventListener('harugyeol:records-imported', () => refreshSafely(null, true, false));
   window.addEventListener('harugyeol:cache-restored', () => refreshSafely(null, true));
 
   window.decorateIcons();

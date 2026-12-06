@@ -31,10 +31,6 @@
   window.addEventListener('haru:account', updateButton);
   updateButton();
 
-  function sheet(name, headers, rows) {
-    return {name, columns: headers.map(([header, width]) => ({header, width})), rows};
-  }
-
   function excelDate(day) {
     // Excel's 1900 date system cannot display older dates as calendar dates.
     return day < '1900-01-01' ? day : new Date(day + 'T00:00:00Z');
@@ -63,15 +59,7 @@
       const events = entry.events.filter(event => event.time || event.text.trim());
       events.forEach((event, index) => activities.push([date, index + 1, event.time, event.text]));
     }
-    return [
-      sheet('일간 기록', [
-        ['날짜', 14], ['오늘의 한 장면', 42], ['이 장면을 남기고 싶은 이유', 36],
-        ['나를 돌본 시간', 30], ['배우고 생각한 시간', 30], ['오늘 몸의 상태', 28],
-        ['수면 시간', 13], ['걸음 수', 13], ['오늘의 업무', 34], ['오늘의 발견', 36],
-        ['내일의 질문', 36], ['내일 해 볼 작은 실험', 36]
-      ], records),
-      sheet('시간 기록', [['날짜', 14], ['순서', 9], ['시간', 11], ['활동', 54]], activities)
-    ];
+    return [window.DiarySheets.sheet('daily', records), window.DiarySheets.sheet('events', activities)];
   }
 
   function reviewSheets(entries, days) {
@@ -85,11 +73,6 @@
       if (!months.has(month)) months.set(month, '');
     }
 
-    const columns = [
-      ['기록한 날', 13], ['돌봄을 기록한 날', 19], ['배움을 기록한 날', 19],
-      ['몸을 기록한 날', 18], ['장면을 기록한 날', 19], ['평균 수면 시간', 17],
-      ['수면 입력일', 14], ['평균 걸음 수', 16], ['걸음 입력일', 14]
-    ];
     const readEntry = day => entries.get(day);
     const metrics = summary => [
       summary.days, summary.breath, summary.brain, summary.body, summary.scenes,
@@ -102,12 +85,7 @@
     const monthRows = Array.from(months.keys()).sort().map(month => [
       month, months.get(month), ...metrics(data.summaryMonth(month, readEntry))
     ]);
-    return [
-      sheet('주간 회고', [
-        ['시작일', 14], ['종료일', 14], ['다음 주에 해 볼 한 가지', 48], ...columns
-      ], weekRows),
-      sheet('월간 회고', [['월', 13], ['다음 달에 해 볼 한 가지', 48], ...columns], monthRows)
-    ];
+    return [window.DiarySheets.sheet('weekly', weekRows), window.DiarySheets.sheet('monthly', monthRows)];
   }
 
   exportButton.addEventListener('click', async () => {
@@ -127,9 +105,8 @@
         throw new RangeError('열어 둔 기록이 바뀌었어요. 현재 기록을 확인한 뒤 다시 내보내 주세요.');
       }
       const byFolder = photos.slice().sort((a, b) => a.folderName.localeCompare(b.folderName, 'ko'));
-      sheets.push(sheet('사진기록', [
-        ['폴더', 24], ['구분', 15], ['제목 또는 파일명', 40], ['설명', 64], ['파일 형식', 18], ['파일 크기(바이트)', 21]
-      ], byFolder.map(photo => [photo.folderName, photo.source, photo.name, photo.description, photo.type, photo.size])));
+      const photoRows = byFolder.map(photo => [photo.folderName, photo.source, photo.name, photo.description, photo.type, photo.size]);
+      sheets.push(window.DiarySheets.sheet('photos', photoRows));
       await window.DiaryWorkbook.download(sheets, '하루결-' + data.today() + '.xlsx');
       status.textContent = complete ? '엑셀 파일 다운로드를 시작했어요.' :
         '엑셀 파일 다운로드를 시작했어요. 사진 저장소를 읽을 수 없어 사진기록 시트는 비어 있어요.';
