@@ -13,7 +13,7 @@ const headers = {
 };
 
 let database;
-function siteDatabase() {
+export function siteDatabase() {
   if (!database) {
     database = getDatabase();
     // Do not pass pool errors to the logger: they can contain connection details.
@@ -22,18 +22,18 @@ function siteDatabase() {
   return database;
 }
 
-class AccountError extends Error {
+export class AccountError extends Error {
   constructor(status, code) {
     super(code);
     this.status = status;
   }
 }
 
-function json(value, status = 200) {
+export function json(value, status = 200) {
   return Response.json(value, {status, headers});
 }
 
-async function readBytes(request, limit, mediaType) {
+export async function readBytes(request, limit, mediaType) {
   if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== mediaType) {
     throw new AccountError(415, 'content_type');
   }

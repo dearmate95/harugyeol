@@ -27,7 +27,7 @@ def manifest_validator():
 
 
 def build():
-    styles = [read(name) for name in ("diary.css", "weekly.css", "references.css", "reflection-prompt.css", "app-settings.css")]
+    styles = [read(name) for name in ("diary.css", "weekly.css", "references.css", "reflection-prompt.css", "app-settings.css", "record-search.css")]
     styles.append(':root{--cover-image:url("' + jpeg_url("journal-cover.jpg") + '")}')
     topics = ("3b", "reflection", "patterns", "lab", "questions", "evidence", "daily-ai", "longterm")
     photos = [jpeg_url(f"lecture-{topic}.jpg") for topic in topics]
@@ -37,6 +37,7 @@ def build():
         "diary-data.js", "icons.js", "reflection-prompt.js", "weekly.js", "photo-library.js", "references.js",
         "account-sync.js", "diary.js", "diary-workbook.js", "diary-sheet-layout.js", "diary-export.js",
         "xlsx-reader.js", "diary-import-data.js", "diary-import.js", "app-settings.js", "account-ui.js", "diary-import-ui.js",
+        "record-search.js", "record-search-ui.js",
     ))
     html = read("diary.template.html").replace("/* DIARY_STYLES */", "\n".join(styles))
     html = html.replace("<!-- DIARY_SCRIPTS -->", "\n".join("<script>\n" + js + "\n</script>" for js in scripts))

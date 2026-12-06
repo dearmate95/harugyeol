@@ -377,17 +377,21 @@
     window.scrollTo({top: 0, behavior: 'instant'});
   }
 
-  window.openImportedDiaryRecord = ({view, key}) => {
+  window.openDiaryRecord = ({view, key}) => {
     if (!window.haruCanLeaveDiary()) return;
     const dialog = byId('app-settings');
     if (dialog.open) dialog.close();
-    if (view === 'daily') openDate(key);
-    else switchView(view, key);
+    if (view === 'daily') {
+      if (!openDate(key)) return;
+    } else {
+      switchView(view, key);
+    }
     const heading = byId('page-title');
     heading.tabIndex = -1;
     heading.focus({preventScroll: true});
     window.scrollTo({top: 0, behavior: 'instant'});
   };
+  window.openImportedDiaryRecord = window.openDiaryRecord;
 
   function onDiaryInput(event) {
     if (!event.target.matches('[data-field], .event-row input')) return;

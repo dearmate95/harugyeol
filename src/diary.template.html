@@ -205,6 +205,32 @@
       <button type="button" id="import-xlsx-open" class="quiet" hidden>가져온 기록 열기</button>
     </section>
   </dialog>
+  <button type="button" id="record-search-open" class="search-launch" aria-haspopup="dialog" aria-controls="record-search" aria-expanded="false" hidden>
+    <span class="search-book" aria-hidden="true"><i></i></span><span>기록 찾기</span>
+  </button>
+  <dialog id="record-search" aria-labelledby="record-search-title">
+    <header class="search-heading">
+      <div><span class="search-book" aria-hidden="true"><i></i></span><h2 id="record-search-title">기록 찾기</h2></div>
+      <button id="record-search-close" class="icon-btn" type="button" aria-label="기록 찾기 닫기">×</button>
+    </header>
+    <div class="search-scroll">
+      <div id="record-search-welcome">
+        <p>언제, 어떤 날을 찾고 있나요?</p>
+        <div class="search-examples" aria-label="검색어 예시">
+          <button type="button">어제 쓴 기록</button><button type="button">비 오는 날 산책한 기록</button>
+        </div>
+      </div>
+      <div id="record-search-log" role="log" aria-label="기록 검색 대화" aria-live="polite"></div>
+    </div>
+    <form id="record-search-form">
+      <label class="sr-only" for="record-search-query">날짜나 기억나는 상황</label>
+      <div class="search-compose">
+        <input id="record-search-query" type="search" maxlength="240" autocomplete="off" enterkeyhint="search" placeholder="날짜나 기억나는 상황을 입력하세요" aria-describedby="record-search-privacy" required>
+        <button type="submit" class="ink-button">찾기</button>
+      </div>
+      <p id="record-search-privacy"></p>
+    </form>
+  </dialog>
   <noscript>다이어리를 사용하려면 브라우저에서 자바스크립트를 켜 주세요.</noscript>
   <!-- DIARY_SCRIPTS -->
 </body>

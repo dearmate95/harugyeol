@@ -1,0 +1,91 @@
+.search-launch {
+  position: fixed;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 8px 16px 8px 12px;
+  border: 1px solid #bfc7b9;
+  border-radius: 13px;
+  background: #faf9f1;
+  color: var(--forest);
+  box-shadow: 0 3px 14px #23382829;
+  font-weight: 650;
+}
+.search-launch[hidden] { display: none; }
+.search-launch:hover { background: #f2f2e8; }
+.search-book {
+  position: relative;
+  flex: none;
+  display: inline-block;
+  width: 24px;
+  height: 29px;
+  margin-bottom: 3px;
+  border: 1px solid #344a3b;
+  border-left: 4px solid #2f4938;
+  border-radius: 3px 5px 4px 2px;
+  background: linear-gradient(115deg, #6e886d, #516c55);
+  box-shadow: 0 2px 0 #efe9d6, 0 3px 0 #64715e;
+  transform: rotate(-6deg);
+}
+.search-book::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 2px;
+  border-left: 1px solid #eee9cf6b;
+}
+.search-book::after {
+  content: "";
+  position: absolute;
+  right: 3px;
+  bottom: -6px;
+  width: 5px;
+  height: 10px;
+  background: #d9bb7e;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
+}
+.search-book i { position: absolute; top: 8px; left: 6px; width: 9px; height: 4px; border-block: 1px solid #efe5c7; }
+#record-search {
+  position: fixed;
+  inset: auto max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) auto;
+  width: min(400px, calc(100vw - 24px));
+  max-width: none;
+  height: min(510px, calc(100% - 32px));
+  height: min(510px, calc(100dvh - 32px - env(safe-area-inset-bottom)));
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--sheet);
+  color: #2d3d30;
+  box-shadow: 0 12px 50px #23352830;
+}
+#record-search[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+#record-search::backdrop { background: #2433233d; }
+.search-heading, .search-heading > div, .search-compose, .search-examples { display: flex; align-items: center; gap: 10px; }
+.search-heading { padding: 12px 15px 12px 20px; justify-content: space-between; border-bottom: 1px solid var(--line); }
+.search-heading h2 { margin: 0; font: 700 22px/1.35 var(--serif); }
+#record-search-close { width: 42px; height: 42px; font-size: 26px; }
+.search-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 17px; }
+#record-search-welcome p { font: 600 19px/1.6 var(--serif); margin: 2px 0 12px; }
+.search-examples { flex-wrap: wrap; gap: 7px; }
+.search-examples button, .search-more { padding: 7px 10px; border: 1px solid var(--line); border-radius: 7px; color: var(--forest); background: #f6f6ef; font-size: 13px; }
+.search-turn + .search-turn { margin-top: 18px; }
+.search-question { margin: 0 0 12px auto; background: #e6ede3; border-radius: 12px 12px 3px 12px; padding: 8px 12px; width: fit-content; max-width: 88%; overflow-wrap: anywhere; }
+.search-reply { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+.search-source, #record-search-privacy { color: #586357; font-size: 12px; line-height: 1.5; margin: 8px 0 0; }
+.search-hit { display: grid; gap: 3px; text-align: left; width: 100%; padding: 10px 12px; margin: 6px 0; border: 1px solid var(--line); border-radius: 7px; background: #f9f9f2; }
+.search-hit:hover, .search-examples button:hover, .search-more:hover { background: #eff1e7; }
+.search-hit time { color: var(--forest); font-size: 13px; font-weight: 700; }
+.search-hit span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: 14px; }
+#record-search-form { border-top: 1px solid var(--line); padding: 12px 16px; }
+.search-compose { gap: 8px; }
+.search-compose input { flex: 1; min-width: 0; height: 44px; border: 1px solid #c7cdbf; border-radius: 6px; background: #fffef9; padding: 8px 10px; font-size: 16px; }
+.search-compose button { min-height: 44px; }
+@media (max-width: 540px) {
+  #record-search { right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); width: calc(100% - 16px); }
+  .footer { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+}
