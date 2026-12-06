@@ -38,7 +38,6 @@
   function describeMode(configured) {
     if (!hosted) return '이 기기에 저장된 기록에서 날짜와 단어를 찾아요.';
     if (configured === false) return 'OpenAI 키 연결 대기 중 · 지금은 이 기기에서 날짜와 단어를 찾아요.';
-    if (!owner) return '기기에서 검색해요. OpenAI 연관 검색은 로그인한 계정에서 사용할 수 있어요.';
     return '상황 검색 시 검색 문장과 기준 날짜만 OpenAI에 보내요. 일기 본문은 기기에서 찾아요.';
   }
   async function requestJSON(options, token, timeout) {
@@ -158,7 +157,7 @@
   async function expandedPlan(text, today, token) {
     const {reply, value: result} = await requestJSON({
       method: 'POST',
-      headers: {'Content-Type': 'application/json', 'X-Harugyeol-Account': owner},
+      headers: {'Content-Type': 'application/json', 'X-Harugyeol-Account': owner || 'guest'},
       body: JSON.stringify({query: text, today}),
     }, token, 50000);
     if (!reply.ok) {
@@ -206,7 +205,7 @@
       if (!plan.range && !plan.groups.length) { reply.textContent = '날짜나 기억나는 활동을 한 가지 적어 주세요.'; return; }
       const dates = data.dates().filter(date => search.inRange(date, plan.range));
       let source = '기기에서 찾은 기록';
-      if (dates.length && plan.groups.length && owner && await capability) {
+      if (dates.length && plan.groups.length && await capability) {
         if (!active(token)) return;
         let result;
         try { result = await expandedPlan(text, today, token); }

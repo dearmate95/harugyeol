@@ -1,3 +1,5 @@
+import { createHmac } from 'node:crypto';
+import { isIP } from 'node:net';
 import { AccountError, json, readBytes, siteDatabase } from './account.mjs';
 
 const model = 'gpt-6.2-sol';
@@ -27,13 +29,20 @@ function validDay(value) {
   return Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === value;
 }
 
-export async function reserveSearch(userId, db = siteDatabase()) {
+function guestQuotaId(clientIp, key) {
+  if (!isIP(clientIp)) throw new AccountError(503, 'guest_quota_unavailable');
+  // Only Netlify supplies clientIp. Store a keyed quota identifier, never the address.
+  const digest = createHmac('sha256', key).update('harugyeol/guest-search/v1\0').update(clientIp).digest('hex');
+  return 'guest:' + digest;
+}
+
+export async function reserveSearch(subjectId, db = siteDatabase()) {
   const client = await db.pool.connect();
   let discard = false;
   try {
     await client.query('BEGIN');
     // Lock the site counter first so concurrent users cannot overspend or partially use a quota.
-    for (const [scope, limit] of [['site', 1000], ['user:' + userId, 100]]) {
+    for (const [scope, limit] of [['site', 1000], ['user:' + subjectId, 100]]) {
       const result = await client.query(`
         INSERT INTO diary_search_usage (scope, usage_day, calls)
         VALUES ($1, (now() AT TIME ZONE 'Asia/Seoul')::date, 1)
@@ -45,6 +54,10 @@ export async function reserveSearch(userId, db = siteDatabase()) {
               (diary_search_usage.usage_day = EXCLUDED.usage_day AND diary_search_usage.calls < $2)
         RETURNING calls`, [scope, limit]);
       if (!result.rowCount) throw new AccountError(429, 'daily_limit');
+      if (scope === 'site' && result.rows[0].calls === 1) {
+        await client.query(`DELETE FROM diary_search_usage
+          WHERE scope LIKE 'user:guest:%' AND usage_day < (now() AT TIME ZONE 'Asia/Seoul')::date`);
+      }
     }
     await client.query('COMMIT');
   } catch (error) {
@@ -74,7 +87,7 @@ function apiKey() {
   return globalThis.Netlify?.env?.get('HARUGYEOL_OPENAI_API_KEY') || process.env.HARUGYEOL_OPENAI_API_KEY;
 }
 
-export async function handleRecordSearch(request, {getUser, getKey = apiKey, reserve = reserveSearch, send = fetch}) {
+export async function handleRecordSearch(request, {getUser, clientIp, getKey = apiKey, reserve = reserveSearch, send = fetch}) {
   try {
     if (request.method === 'GET') return json({configured: Boolean(getKey())});
     if (request.method !== 'POST') {
@@ -82,10 +95,11 @@ export async function handleRecordSearch(request, {getUser, getKey = apiKey, res
       reply.headers.set('Allow', 'GET, POST');
       return reply;
     }
+    if (request.headers.get('origin') !== new URL(request.url).origin) throw new AccountError(403, 'origin');
     const userId = (await getUser())?.id;
-    if (!userId) throw new AccountError(401, 'sign_in_required');
-    if (request.headers.get('origin') !== new URL(request.url).origin ||
-        request.headers.get('X-Harugyeol-Account') !== userId) throw new AccountError(403, 'account_mismatch');
+    if (request.headers.get('X-Harugyeol-Account') !== (userId || 'guest')) {
+      throw new AccountError(userId ? 403 : 401, userId ? 'account_mismatch' : 'sign_in_required');
+    }
     const bytes = await readBytes(request, 2048, 'application/json');
     let body;
     try { body = JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(bytes)); }
@@ -96,7 +110,7 @@ export async function handleRecordSearch(request, {getUser, getKey = apiKey, res
     }
     const key = getKey();
     if (!key) throw new AccountError(503, 'ai_unconfigured');
-    await reserve(userId);
+    await reserve(userId || guestQuotaId(clientIp, key));
     const response = await send('https://api.openai.com/v1/responses', {
       method: 'POST', redirect: 'error',
       headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + key},
