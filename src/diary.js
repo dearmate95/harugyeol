@@ -119,8 +119,8 @@
       title.textContent = '월간 회고';
       caption.textContent = '한 달의 장면을 다시 읽고, 다음 달에 해 볼 일을 적어요.';
     } else {
-      title.textContent = '강의 노트';
-      caption.textContent = '다이어리에 담고 싶은 아이디어를 사진으로 모아 두세요.';
+      title.textContent = '사진기록';
+      caption.textContent = '기억하고 싶은 장면을 주제별 폴더에 모아 두세요.';
     }
   }
 

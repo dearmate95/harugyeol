@@ -26,7 +26,7 @@ def build():
     photos = [jpeg_url(f"lecture-{topic}.jpg") for topic in topics]
     scripts = ["window.lectureImages = " + json.dumps(photos) + ";"]
     scripts.extend(read(name) for name in (
-        "diary-data.js", "icons.js", "reflection-prompt.js", "weekly.js", "references.js",
+        "diary-data.js", "icons.js", "reflection-prompt.js", "weekly.js", "photo-library.js", "references.js",
         "diary.js", "diary-workbook.js", "diary-export.js", "app-settings.js",
     ))
     html = read("diary.template.html").replace("/* DIARY_STYLES */", "\n".join(styles))

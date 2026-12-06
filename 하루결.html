@@ -298,45 +298,153 @@ h1,h2,h3,p{margin:0}button svg,[data-icon] svg{display:block;width:100%;height:1
 .ref-library {
   --ref-ink: #2c4036;
   --ref-line: #d9d8ca;
-  color: var(--ref-ink);
+  display: grid;
+  grid-template-columns: minmax(12.5rem, 14.5rem) minmax(0, 1fr);
+  grid-template-areas: "folders status" "folders contents";
+  grid-template-rows: auto 1fr;
+  column-gap: clamp(1.25rem, 3vw, 2.5rem);
+  align-items: start;
   max-width: 100%;
+  color: var(--ref-ink);
 }
 
-.ref-toolbar, .ref-dialog-head {
+.ref-folders {
+  grid-area: folders;
+  min-width: 0;
+  padding: .85rem;
+  border: 1px solid var(--ref-line);
+  border-radius: .55rem;
+  background: #f1f3ea;
+}
+.ref-contents { grid-area: contents; min-width: 0; }
+.ref-folder-head, .ref-toolbar, .ref-dialog-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 1rem;
+  gap: .75rem;
 }
-
-.ref-toolbar { margin-bottom: 1.2rem; }
-.ref-total, .ref-name, .ref-dialog-title { margin: 0; color: var(--ref-ink); }
-.ref-total, .ref-name {
-  font-family: "Nanum Myeongjo", "Batang", "바탕", Georgia, serif;
+.ref-folder-head { margin-bottom: .65rem; }
+.ref-folder-head h2 {
+  margin: 0;
+  font: 700 1.14rem/1.45 var(--serif);
+  letter-spacing: -.04em;
 }
-.ref-total { font-size: 1.37rem; font-weight: 600; }
-.ref-library button { font-family: inherit; cursor: pointer; }
-.ref-add, .ref-close {
+.ref-folder-list { display: grid; gap: .35rem; }
+.ref-folder-button {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  width: 100%;
+  min-width: 0;
   min-height: 44px;
-  padding: .65rem 1rem;
-  border: 1px solid var(--ref-ink);
+  padding: .55rem .6rem;
+  border: 1px solid transparent;
+  border-radius: .32rem;
+  color: #445445;
+  font-size: .92rem;
+  text-align: left;
+}
+.ref-folder-button [data-icon] { width: 18px; height: 18px; }
+.ref-folder-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ref-folder-count {
+  flex: none;
+  min-width: 1.55rem;
+  padding: .06rem .3rem;
+  border-radius: .24rem;
+  background: #e0e5d9;
+  color: #405142;
+  font-size: .77rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.ref-folder-button:hover { background: #e5e9df; }
+.ref-folder-button[aria-pressed="true"] {
+  border-color: var(--forest);
+  background: var(--forest);
+  color: #fffef6;
+  font-weight: 700;
+}
+.ref-folder-button[aria-pressed="true"] .ref-folder-count { background: #496653; color: #fffef6; }
+
+.ref-new-folder, .ref-add, .ref-move, .ref-close,
+.ref-folder-form button, .ref-move-dialog button {
+  min-height: 44px;
+  padding: .45rem .8rem;
+  border: 1px solid #c5cbbe;
   border-radius: .35rem;
-  background: var(--ref-ink);
-  color: #fff;
-  font-size: .94rem;
+  background: var(--sheet);
+  color: var(--ref-ink);
+  font: 600 .88rem/1.4 var(--sans);
+}
+.ref-new-folder, .ref-add, .ref-close { flex: none; }
+.ref-new-folder { padding-inline: .6rem; }
+.ref-add { padding-inline: 1.1rem; }
+.ref-add::before, .ref-new-folder::before { content: '+' / ''; margin-right: .34em; }
+.ref-add, .ref-folder-form button[type="submit"], .ref-move-dialog button[type="submit"] {
+  border-color: var(--forest);
+  background: var(--forest);
+  color: #fffef6;
+}
+.ref-add:hover, .ref-folder-form button[type="submit"]:hover, .ref-move-dialog button[type="submit"]:hover {
+  background: #243e2e;
+}
+.ref-new-folder:hover, .ref-close:hover, .ref-move:hover { border-color: #7b8a77; background: #f0f3eb; }
+.ref-library button:disabled { opacity: .55; cursor: default; }
+
+.ref-folder-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+  margin: .5rem 0 .8rem;
+  padding: .75rem;
+  border: 1px solid var(--ref-line);
+  border-radius: .35rem;
+  background: var(--sheet);
+}
+.ref-folder-form label, .ref-move-dialog label {
+  display: block;
+  width: 100%;
+  font-size: .9rem;
   font-weight: 600;
 }
-.ref-add::before { content: '+'; font-size: 1.06rem; margin-right: .45em; }
-.ref-add:disabled { opacity: .55; cursor: default; }
-.ref-status { margin: 0 0 1rem; color: #4f6054; line-height: 1.6; }
+.ref-folder-form input, .ref-move-dialog select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: .5rem;
+  border: 1px solid #8a9889;
+  border-radius: .3rem;
+  background: #fff;
+  color: var(--ref-ink);
+  font: 1rem/1.5 var(--sans);
+}
+
+.ref-toolbar { margin-bottom: 1.15rem; }
+.ref-toolbar > div { min-width: 0; }
+.ref-total, .ref-name, .ref-dialog-title { margin: 0; color: var(--ref-ink); overflow-wrap: anywhere; }
+.ref-total { font: 700 clamp(1.4rem, 2vw, 1.75rem)/1.35 var(--serif); letter-spacing: -.05em; }
+.ref-folder-summary { margin: .22rem 0 0; color: #536253; font-size: .9rem; }
+.ref-status { grid-area: status; margin: 0 0 1rem; color: #495a4d; overflow-wrap: anywhere; }
 .ref-status:empty { margin: 0; }
-.ref-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 1.2rem; }
+.ref-empty {
+  margin: 0;
+  padding: 2rem 1.2rem;
+  border: 1px dashed #aab4a5;
+  border-radius: .55rem;
+  background: var(--sheet);
+  color: #4e604f;
+  text-align: center;
+}
+.ref-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
 .ref-card {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--ref-line);
   border-radius: .55rem;
-  background: #fffef9;
+  background: var(--sheet);
 }
 .ref-picture {
   display: block;
@@ -347,34 +455,37 @@ h1,h2,h3,p{margin:0}button svg,[data-icon] svg{display:block;width:100%;height:1
   border-radius: 0;
   background: #eae9df;
 }
-.ref-thumb {
-  display: block;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
-}
+.ref-thumb { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
 .ref-picture:hover .ref-thumb { filter: contrast(1.06); }
-.ref-library button:focus-visible { outline: 3px solid #82704f; outline-offset: 2px; }
-.ref-picture:focus-visible { outline-offset: -4px !important; position: relative; }
-.ref-caption { padding: 1.15rem 1.2rem 1.3rem; overflow-wrap: anywhere; }
-.ref-name { font-size: 1.18rem; line-height: 1.45; font-weight: 600; }
-.ref-description { margin: .6rem 0 0; color: #506056; font-size: .96rem; line-height: 1.75; }
-.ref-dialog {
-  width: min(90vw, 1250px);
-  max-width: calc(100% - 1rem);
+.ref-library :is(button, input, select):focus-visible { outline: 3px solid #80683b; outline-offset: 2px; }
+.ref-library .ref-picture:focus-visible { position: relative; outline-offset: -4px; }
+.ref-caption {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  flex: 1;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+}
+.ref-name { font: 700 1.09rem/1.5 var(--serif); }
+.ref-description { margin: .45rem 0 0; color: #506056; font-size: .9rem; line-height: 1.7; }
+.ref-caption > :nth-last-child(2) { padding-bottom: .8rem; }
+.ref-move { margin-top: auto; }
+
+.ref-dialog, .ref-move-dialog {
+  max-width: calc(100% - 1.5rem);
   max-height: 93vh;
   max-height: 93dvh;
-  padding: .9rem;
   border: 1px solid var(--ref-line);
   border-radius: .55rem;
-  background: #fffef9;
-  box-sizing: border-box;
+  background: var(--sheet);
+  color: var(--ref-ink);
   overflow: auto;
 }
-.ref-dialog::backdrop { background: rgb(22 32 27 / 82%); }
+.ref-dialog { width: min(90vw, 1250px); padding: .9rem; }
+.ref-dialog::backdrop, .ref-move-dialog::backdrop { background: rgb(22 32 27 / 82%); }
 .ref-dialog-head { margin-bottom: .7rem; }
-.ref-dialog-title { font-size: 1.03rem; overflow-wrap: anywhere; }
-.ref-close { flex-shrink: 0; background: transparent; color: var(--ref-ink); border-color: var(--ref-line); }
+.ref-dialog-title { font-size: 1.03rem; }
 .ref-full {
   display: block;
   width: 100%;
@@ -382,12 +493,38 @@ h1,h2,h3,p{margin:0}button svg,[data-icon] svg{display:block;width:100%;height:1
   max-height: calc(88dvh - 64px);
   object-fit: contain;
 }
+.ref-move-dialog {
+  width: 25rem;
+  padding: clamp(1rem, 4vw, 1.6rem);
+  overflow-wrap: anywhere;
+}
+.ref-move-dialog h2 { margin: 0 0 .65rem; font: 700 1.35rem/1.4 var(--serif); }
+.ref-move-dialog p { margin: 0 0 1rem; color: #506056; }
+.ref-move-status:empty { margin: 0; }
+.ref-move-dialog select { margin: .35rem 0 1rem; }
+.ref-move-actions { display: flex; justify-content: flex-end; gap: .5rem; }
+
+@media (max-width: 1090px) {
+  .ref-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 820px) {
-  .ref-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .ref-library {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas: "folders" "status" "contents";
+  }
+  .ref-folders { margin-bottom: 1.3rem; }
+  .ref-folder-list {
+    grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr));
+    max-height: 15rem;
+    overflow-y: auto;
+    padding: .3rem;
+    margin: -.3rem;
+  }
 }
 @media (max-width: 540px) {
-  .ref-grid { grid-template-columns: minmax(0,1fr); gap: 1rem; }
-  .ref-dialog { width: calc(100% - 1rem); }
+  .ref-grid { grid-template-columns: minmax(0, 1fr); }
+  .ref-dialog { width: calc(100% - 1.5rem); }
 }
 
 .ai-panel{border:1px solid #d4d8c9;border-radius:8px;background:#f2f4ea;color:#354838;padding:16px 22px}
@@ -504,7 +641,7 @@ h1,h2,h3,p{margin:0}button svg,[data-icon] svg{display:block;width:100%;height:1
         <button data-view="daily" aria-current="page">일간 기록</button>
         <button data-view="weekly">주간 회고</button>
         <button data-view="monthly">월간 회고</button>
-        <button data-view="refs">강의 노트</button>
+        <button data-view="refs">사진기록</button>
       </nav>
       <div class="app-settings-tools">
         <span class="device"><span data-icon="lock"></span> 브라우저 보관</span>
@@ -608,7 +745,7 @@ h1,h2,h3,p{margin:0}button svg,[data-icon] svg{display:block;width:100%;height:1
     </section>
     <section class="app-settings-section" aria-labelledby="export-title">
       <h3 id="export-title">기록 내보내기</h3>
-      <p>일간 기록, 시간별 활동, 주간·월간 회고 메모와 강의 사진 목록을 엑셀 파일로 저장해요.</p>
+      <p>일간 기록, 시간별 활동, 주간·월간 회고와 폴더별 사진 목록을 엑셀 파일로 저장해요.</p>
       <button type="button" class="quiet" id="export-xlsx"><span data-icon="download"></span>엑셀 다운로드</button>
       <p id="export-status" role="status" aria-live="polite"></p>
     </section>
@@ -823,6 +960,7 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
 (() => {
   'use strict';
   const paths = {
+    folder: '<path d="M3 7V5a1.5 1.5 0 0 1 1.5-1.5H9l2.4 3H20A1.5 1.5 0 0 1 21.5 8v10.5A1.5 1.5 0 0 1 20 20H4.5A1.5 1.5 0 0 1 3 18.5V7Z"/>',
     settings: '<path d="m10 3-.6 2.3-1.6.9-2.2-.7-2 3.4 1.7 1.6v2.9l-1.7 1.5 2 3.4 2.2-.6 1.6.9.6 2.4h4l.6-2.4 1.6-.9 2.2.6 2-3.4-1.7-1.5v-2.9l1.7-1.6-2-3.4-2.2.7-1.6-.9L14 3Z"/><circle cx="12" cy="12" r="3"/>',
     download: '<path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/>',
     lock: '<rect x="5.5" y="10.5" width="13" height="10" rx="2"/><path d="M8.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5M12 14.5v2.2"/>',
@@ -1451,6 +1589,176 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
 
 </script>
 <script>
+(() => {
+  'use strict';
+
+  const databaseName = 'harugyeol-reference-photos';
+  const defaultFolders = [
+    {id: 'lectures', name: '강의 자료'}, {id: 'unfiled', name: '미분류'}
+  ];
+
+  function metadata(id, folderId, photo) {
+    return {id, folderId, name: photo.name, type: photo.blob.type, size: photo.blob.size};
+  }
+
+  function open() {
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open(databaseName, 2);
+      let blocked = false;
+      request.onupgradeneeded = event => {
+        const db = request.result;
+        if (!event.oldVersion) db.createObjectStore('photos', {keyPath: 'id', autoIncrement: true});
+        const folders = db.createObjectStore('folders', {keyPath: 'id'});
+        folders.createIndex('nameKey', 'nameKey', {unique: true});
+        for (const folder of defaultFolders) folders.add({...folder, nameKey: folder.name});
+        const info = db.createObjectStore('photoMetadata', {keyPath: 'id'});
+        if (event.oldVersion === 1) {
+          // The upgrade transaction creates metadata without rewriting the original photo records.
+          const cursorRequest = request.transaction.objectStore('photos').openCursor();
+          cursorRequest.onsuccess = () => {
+            const cursor = cursorRequest.result;
+            if (!cursor) return;
+            info.add(metadata(cursor.primaryKey, 'unfiled', cursor.value));
+            cursor.continue();
+          };
+        }
+      };
+      request.onblocked = () => {
+        blocked = true;
+        reject(new DOMException('다른 창의 하루결을 닫고 사진 보관함을 다시 열어 주세요.', 'BlockedError'));
+      };
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        if (blocked) { db.close(); return; }
+        db.onversionchange = () => db.close();
+        resolve(db);
+      };
+    });
+  }
+
+  function result(request) {
+    return new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  async function transaction(db, stores, mode, run) {
+    const tx = db.transaction(stores, mode);
+    const done = new Promise((resolve, reject) => {
+      tx.oncomplete = resolve;
+      tx.onabort = () => reject(tx.error || new Error('사진 보관함 작업이 중단되었어요.'));
+    });
+    try {
+      const [value] = await Promise.all([run(tx), done]);
+      return value;
+    } catch (error) {
+      try { tx.abort(); } catch { /* The transaction may have already aborted. */ }
+      await done.catch(() => {});
+      throw error;
+    }
+  }
+
+  function snapshot(cards, storedFolders, info) {
+    const folders = storedFolders.map(({id, name}) => ({id, name, count: 0}));
+    const order = id => id === 'lectures' ? 0 : id === 'unfiled' ? 1 : 2;
+    folders.sort((a, b) => order(a.id) - order(b.id) || a.name.localeCompare(b.name, 'ko'));
+    const byFolder = new Map(folders.map(folder => [folder.id, folder]));
+    const byPhoto = new Map(info.map(item => [item.id, item]));
+    const photos = [];
+    function append(folderId, item) {
+      const folder = byFolder.get(folderId);
+      photos.push({...item, folderId, folderName: folder.name});
+      folder.count++;
+    }
+    cards.forEach(([name, description], builtinIndex) => {
+      if (!window.lectureImages?.[builtinIndex]) return;
+      const id = 'builtin:' + builtinIndex;
+      append(byPhoto.get(id)?.folderId || 'lectures',
+        {id, builtinIndex, name, description, type: 'image/jpeg', source: '기본 강의'});
+    });
+    for (const item of info) {
+      if (typeof item.id === 'number') append(item.folderId, {...item, source: '추가한 사진'});
+    }
+    return {folders, photos};
+  }
+
+  function fallback(cards) {
+    return snapshot(cards, defaultFolders, []);
+  }
+
+  async function list(db, cards) {
+    const [folders, info] = await transaction(db, ['folders', 'photoMetadata'], 'readonly', tx =>
+      Promise.all(['folders', 'photoMetadata'].map(name => result(tx.objectStore(name).getAll()))));
+    return snapshot(cards, folders, info);
+  }
+
+  async function createFolder(db, value) {
+    const name = value.trim().normalize('NFC');
+    if (!name || name.length > 80) throw new RangeError('폴더 이름은 1~80자로 입력해 주세요.');
+    const id = 'topic:' + crypto.getRandomValues(new Uint32Array(4)).join('-');
+    try {
+      await transaction(db, ['folders'], 'readwrite', tx =>
+        result(tx.objectStore('folders').add({id, name, nameKey: name.toLocaleLowerCase('ko')})));
+    } catch (error) {
+      if (error.name === 'ConstraintError') throw new RangeError('이미 같은 이름의 폴더가 있어요.');
+      throw error;
+    }
+    return {id, name, count: 0};
+  }
+
+  async function requireFolder(tx, id) {
+    if (await result(tx.objectStore('folders').getKey(id)) === undefined) {
+      throw new RangeError('사진을 담을 폴더를 다시 선택해 주세요.');
+    }
+  }
+
+  async function addPhotos(db, folderId, photos) {
+    for (const photo of photos) {
+      if (typeof photo.name !== 'string' || !photo.name || !(photo.blob instanceof Blob)) {
+        throw new TypeError('추가할 사진 파일을 확인해 주세요.');
+      }
+    }
+    return transaction(db, ['photos', 'photoMetadata', 'folders'], 'readwrite', async tx => {
+      await requireFolder(tx, folderId);
+      const originals = tx.objectStore('photos');
+      const info = tx.objectStore('photoMetadata');
+      return Promise.all(photos.map(async photo => {
+        const id = await result(originals.add({name: photo.name, blob: photo.blob}));
+        await result(info.add(metadata(id, folderId, photo)));
+        return id;
+      }));
+    });
+  }
+
+  async function getBlob(db, id) {
+    const photo = await transaction(db, ['photos'], 'readonly', tx =>
+      result(tx.objectStore('photos').get(id)));
+    if (!photo) throw new RangeError('보관함에서 사진을 찾을 수 없어요.');
+    return photo.blob;
+  }
+
+  function movePhoto(db, id, folderId) {
+    return transaction(db, ['folders', 'photoMetadata'], 'readwrite', async tx => {
+      await requireFolder(tx, folderId);
+      const info = tx.objectStore('photoMetadata');
+      let photo = await result(info.get(id));
+      if (!photo) {
+        const builtin = typeof id === 'string' && /^builtin:(0|[1-9]\d*)$/.test(id)
+          && window.lectureImages?.[Number(id.slice('builtin:'.length))];
+        if (!builtin) throw new RangeError('이동할 사진을 찾을 수 없어요.');
+        photo = {id};
+      }
+      await result(info.put({...photo, folderId}));
+    });
+  }
+
+  window.PhotoLibrary = Object.freeze({open, fallback, list, createFolder, addPhotos, getBlob, movePhoto});
+})();
+
+</script>
+<script>
 (function () {
   'use strict';
 
@@ -1473,72 +1781,6 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
     return element;
   }
 
-  function openLibrary() {
-    return new Promise((resolve, reject) => {
-      const request = indexedDB.open('harugyeol-reference-photos', 1);
-      let blocked = false;
-      request.onupgradeneeded = () => {
-        request.result.createObjectStore('photos', { keyPath: 'id', autoIncrement: true });
-      };
-      request.onblocked = () => {
-        blocked = true;
-        reject(new Error('다른 창에서 자료 보관함을 사용하고 있어요.'));
-      };
-      request.onerror = () => reject(request.error);
-      request.onsuccess = () => {
-        const db = request.result;
-        if (blocked) { db.close(); return; }
-        db.onversionchange = () => db.close();
-        resolve(db);
-      };
-    });
-  }
-
-  function listPhotos(db) {
-    return new Promise((resolve, reject) => {
-      const request = db.transaction('photos').objectStore('photos').getAll();
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-  }
-
-  window.readLectureNotesForExport = async () => {
-    const photos = lectureCards.flatMap(([name, description], i) =>
-      window.lectureImages?.[i] ? [{source: '기본 강의', name, description, type: 'image/jpeg'}] : []);
-    let db;
-    try {
-      await current?.upload;
-      db = await openLibrary();
-      await new Promise((resolve, reject) => {
-        const tx = db.transaction('photos');
-        const request = tx.objectStore('photos').openCursor();
-        request.onsuccess = () => {
-          const cursor = request.result;
-          if (!cursor) return;
-          const {name, blob} = cursor.value;
-          photos.push({source: '추가한 사진', name, type: blob.type, size: blob.size});
-          cursor.continue();
-        };
-        tx.oncomplete = resolve;
-        tx.onabort = tx.onerror = () => reject(tx.error);
-      });
-      return {photos, complete: true};
-    } catch {
-      return {photos, complete: false};
-    } finally {
-      db?.close();
-    }
-  };
-
-  function savePhotos(db, photos) {
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction('photos', 'readwrite');
-      tx.oncomplete = resolve;
-      tx.onabort = tx.onerror = () => reject(tx.error || new Error('사진을 저장하지 못했어요.'));
-      for (const photo of photos) tx.objectStore('photos').add(photo);
-    });
-  }
-
   async function isReadablePhoto(file) {
     if (!/^(image\/(jpeg|png|webp|gif|avif|bmp))$/i.test(file.type) &&
         (file.type || !/\.(jpe?g|png|webp|gif|avif|bmp)$/i.test(file.name))) return false;
@@ -1555,141 +1797,435 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
     }
   }
 
+  const writes = new Set();
+
+  function button(label, className, type = 'button') {
+    const element = el('button', className, label);
+    element.type = type;
+    return element;
+  }
+
+  async function readPhotoRecordsForExport() {
+    let db;
+    try {
+      await Promise.all([...writes]);
+      db = await window.PhotoLibrary.open();
+      const {photos} = await window.PhotoLibrary.list(db, lectureCards);
+      return {photos, complete: true};
+    } catch {
+      return {photos: window.PhotoLibrary.fallback(lectureCards).photos, complete: false};
+    } finally { db?.close(); }
+  }
+
+  function clearGrid(session) {
+    session.gridVersion++;
+    session.observer?.disconnect();
+    session.grid.replaceChildren();
+    for (const url of session.urls) {
+      if (session.zoom.open && session.full.getAttribute('src') === url) {
+        session.previewUrl = url;
+      } else URL.revokeObjectURL(url);
+    }
+    session.urls.clear();
+  }
+
   function clearReferences() {
     if (!current) return;
     const session = current;
     current = null;
     session.listeners.abort();
-    if (session.dialog.open) session.dialog.close();
-    session.db?.close();
-    session.urls.forEach(url => URL.revokeObjectURL(url));
+    for (const dialog of [session.zoom, session.move]) if (dialog.open) dialog.close();
+    session.full.removeAttribute('src');
+    clearGrid(session);
+    if (session.previewUrl) URL.revokeObjectURL(session.previewUrl);
+    // Finish a file selection even if its folder is no longer on screen.
+    if (session.pending) session.pending.then(() => session.db?.close());
+    else session.db?.close();
   }
 
   async function renderReferences(container) {
     clearReferences();
+    const library = window.PhotoLibrary;
     const section = el('section', 'ref-library');
+    const foldersSection = el('section', 'ref-folders');
+    const folderHead = el('div', 'ref-folder-head');
+    const folderHeading = el('h2', '', '폴더');
+    folderHeading.id = 'ref-folders-title';
+    foldersSection.setAttribute('aria-labelledby', folderHeading.id);
+    const newFolder = button('새 폴더', 'ref-new-folder');
+    newFolder.setAttribute('aria-expanded', 'false');
+    newFolder.setAttribute('aria-controls', 'ref-folder-form');
+    const folderForm = el('form', 'ref-folder-form');
+    folderForm.hidden = true;
+    folderForm.id = 'ref-folder-form';
+    const nameLabel = el('label', '', '폴더 이름');
+    nameLabel.htmlFor = 'ref-folder-name';
+    const nameInput = el('input');
+    nameInput.id = nameLabel.htmlFor;
+    nameInput.type = 'text';
+    nameInput.maxLength = 80;
+    nameInput.required = true;
+    nameInput.autocomplete = 'off';
+    nameInput.placeholder = '예) 반려식물';
+    const create = button('만들기', '', 'submit');
+    const cancelCreate = button('취소');
+    folderForm.append(nameLabel, nameInput, create, cancelCreate);
+    const folderList = el('div', 'ref-folder-list');
+    folderList.setAttribute('role', 'group');
+    folderList.setAttribute('aria-labelledby', folderHeading.id);
+    folderHead.append(folderHeading, newFolder);
+    foldersSection.append(folderHead, folderForm, folderList);
+
+    const contents = el('section', 'ref-contents');
     const toolbar = el('div', 'ref-toolbar');
+    const heading = el('div');
     const total = el('h2', 'ref-total');
-    const add = el('button', 'ref-add', '사진 추가');
-    add.type = 'button';
-    add.disabled = true;
+    total.id = 'ref-folder-title';
+    total.tabIndex = -1;
+    contents.setAttribute('aria-labelledby', total.id);
+    const count = el('p', 'ref-folder-summary');
+    heading.append(total, count);
+    const add = button('사진 추가', 'ref-add');
     const fileInput = el('input');
     fileInput.type = 'file';
     fileInput.multiple = true;
     fileInput.accept = 'image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp';
     fileInput.hidden = true;
+    toolbar.append(heading, add, fileInput);
+    const empty = el('p', 'ref-empty');
+    const grid = el('div', 'ref-grid');
+    contents.append(toolbar, empty, grid);
     const status = el('p', 'ref-status');
     status.setAttribute('role', 'status');
-    const grid = el('div', 'ref-grid');
-    const dialog = el('dialog', 'ref-dialog');
-    const dialogHead = el('div', 'ref-dialog-head');
-    const dialogTitle = el('h2', 'ref-dialog-title');
-    dialogTitle.id = 'reference-photo-title';
-    dialog.setAttribute('aria-labelledby', dialogTitle.id);
-    const close = el('button', 'ref-close', '닫기');
-    close.type = 'button';
+    status.setAttribute('aria-live', 'polite');
+
+    const zoom = el('dialog', 'ref-dialog');
+    const zoomHead = el('div', 'ref-dialog-head');
+    const zoomTitle = el('h2', 'ref-dialog-title');
+    zoomTitle.id = 'reference-photo-title';
+    zoom.setAttribute('aria-labelledby', zoomTitle.id);
+    const zoomClose = button('닫기', 'ref-close');
     const full = el('img', 'ref-full');
-    const session = { listeners: new AbortController(), urls: [], db: null, dialog };
+    zoomHead.append(zoomTitle, zoomClose);
+    zoom.append(zoomHead, full);
+
+    const move = el('dialog', 'ref-move-dialog');
+    const moveForm = el('form');
+    const moveHeading = el('h2', '', '사진 폴더 이동');
+    moveHeading.id = 'ref-move-title';
+    move.setAttribute('aria-labelledby', moveHeading.id);
+    const moveName = el('p', 'ref-move-name');
+    const moveLabel = el('label', '', '이동할 폴더');
+    const target = el('select');
+    target.id = 'ref-move-target';
+    moveLabel.htmlFor = target.id;
+    const moveStatus = el('p', 'ref-move-status');
+    moveStatus.setAttribute('role', 'status');
+    const cancelMove = button('취소');
+    const submitMove = button('이동', '', 'submit');
+    const moveActions = el('div', 'ref-move-actions');
+    moveActions.append(cancelMove, submitMove);
+    moveForm.append(moveHeading, moveName, moveLabel, target, moveStatus, moveActions);
+    move.append(moveForm);
+
+    const session = {
+      db: null, ready: false, busy: false, pending: null, gridVersion: 0,
+      grid, full, zoom, move, urls: new Set(), listeners: new AbortController()
+    };
     current = session;
-    const events = { signal: session.listeners.signal };
-    dialogHead.append(dialogTitle, close);
-    dialog.append(dialogHead, full);
-    toolbar.append(total, add, fileInput);
-    section.append(toolbar, status, grid, dialog);
+    let snapshot = library.fallback(lectureCards);
+    let folderId = 'lectures';
+    let pickingFor = null;
+    let movingPhoto = null;
+    const events = {signal: session.listeners.signal};
+    section.append(foldersSection, status, contents, zoom, move);
     container.replaceChildren(section);
-    close.addEventListener('click', () => dialog.close(), events);
-    dialog.addEventListener('click', event => {
-      if (event.target === dialog) {
-        const rect = dialog.getBoundingClientRect();
-        if (event.clientX < rect.left || event.clientX > rect.right ||
-            event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
+
+    function updateControls() {
+      const locked = !session.ready || session.busy;
+      newFolder.disabled = locked;
+      add.disabled = locked;
+      create.disabled = locked;
+      nameInput.disabled = locked;
+      cancelCreate.disabled = session.busy;
+      target.disabled = locked;
+      submitMove.disabled = locked;
+      cancelMove.disabled = session.busy;
+      for (const btn of grid.querySelectorAll('.ref-move')) btn.disabled = locked;
+    }
+
+    function drawFolderList() {
+      const focusedId = folderList.contains(document.activeElement) ? document.activeElement.dataset.folderId : null;
+      const buttons = snapshot.folders.map(folder => {
+        const choose = button('', 'ref-folder-button');
+        choose.dataset.folderId = folder.id;
+        choose.setAttribute('aria-label', folder.name);
+        choose.setAttribute('aria-pressed', String(folder.id === folderId));
+        const icon = el('span');
+        icon.dataset.icon = 'folder';
+        const folderCount = el('span', 'ref-folder-count', String(folder.count) + '장');
+        if (!session.ready) folderCount.hidden = true;
+        choose.append(icon, el('span', 'ref-folder-name', folder.name), folderCount);
+        return choose;
+      });
+      folderList.replaceChildren(...buttons);
+      window.decorateIcons?.(folderList);
+      if (focusedId) buttons.find(btn => btn.dataset.folderId === focusedId)?.focus({preventScroll: true});
+    }
+
+    function drawFolder() {
+      clearGrid(session);
+      const version = session.gridVersion;
+      const stillVisible = () => current === session && version === session.gridVersion;
+      const folder = snapshot.folders.find(item => item.id === folderId);
+      const photos = snapshot.photos.filter(photo => photo.folderId === folderId);
+      total.textContent = folder.name;
+      count.textContent = session.ready ? '사진 ' + photos.length + '장' :
+        (photos.length ? '기본 사진 ' + photos.length + '장' : '');
+      add.setAttribute('aria-describedby', total.id);
+      empty.hidden = photos.length > 0;
+      empty.textContent = session.ready ? '이 폴더에 첫 사진을 추가해 보세요.' : '저장한 사진을 확인하려면 브라우저 저장소에 접근할 수 있어야 해요.';
+
+      // Only load the bytes for photos that are approaching the viewport.
+      const loaders = new WeakMap();
+      if ('IntersectionObserver' in window) {
+        session.observer = new IntersectionObserver(entries => {
+          for (const entry of entries) if (entry.isIntersecting && stillVisible()) {
+            session.observer.unobserve(entry.target);
+            loaders.get(entry.target)?.();
+          }
+        }, {rootMargin: '320px'});
+      }
+      for (const photo of photos) {
+        const card = el('article', 'ref-card');
+        const picture = button('', 'ref-picture');
+        picture.setAttribute('aria-label', photo.name + ' 사진 크게 보기');
+        const thumb = el('img', 'ref-thumb');
+        thumb.alt = '';
+        thumb.loading = 'lazy';
+        picture.append(thumb);
+        const caption = el('div', 'ref-caption');
+        const name = el('h3', 'ref-name', photo.name);
+        caption.append(name);
+        if (photo.description) caption.append(el('p', 'ref-description', photo.description));
+        const moveButton = button('폴더 이동', 'ref-move');
+        moveButton.setAttribute('aria-haspopup', 'dialog');
+        moveButton.disabled = !session.ready || session.busy;
+        caption.append(moveButton);
+        card.append(picture, caption);
+        grid.append(card);
+
+        let url = photo.builtinIndex != null ? window.lectureImages[photo.builtinIndex] : null;
+        let pending;
+        function loadImage() {
+          if (url) return Promise.resolve(url);
+          if (!pending) {
+            pending = library.getBlob(session.db, photo.id).then(blob => {
+              if (!stillVisible()) return null;
+              url = URL.createObjectURL(blob);
+              session.urls.add(url);
+              thumb.src = url;
+              return url;
+            }).catch(() => {
+              if (stillVisible()) {
+                thumb.alt = photo.name + ' · 사진을 불러오지 못했어요';
+                picture.setAttribute('aria-label', photo.name + ' 사진 다시 열기');
+              }
+              pending = null;
+              return null;
+            });
+          }
+          return pending;
+        }
+        if (url) thumb.src = url;
+        else if (session.observer) {
+          loaders.set(card, loadImage);
+          session.observer.observe(card);
+        } else loadImage();
+
+        picture.addEventListener('click', async () => {
+          const src = await loadImage();
+          if (!stillVisible()) return;
+          if (!src) {
+            status.textContent = '사진을 열지 못했어요. 사진기록을 다시 열어 주세요.';
+            return;
+          }
+          if (zoom.open) return;
+          zoomTitle.textContent = photo.name;
+          full.alt = photo.name;
+          full.src = src;
+          zoom.showModal();
+        });
+        moveButton.addEventListener('click', () => {
+          movingPhoto = photo;
+          moveName.textContent = photo.name;
+          moveStatus.textContent = '';
+          const others = snapshot.folders.filter(item => item.id !== photo.folderId);
+          target.replaceChildren(...others.map(item => new Option(item.name, item.id)));
+          move.showModal();
+          target.focus();
+        });
+      }
+    }
+
+    function draw() {
+      drawFolderList();
+      drawFolder();
+      updateControls();
+    }
+
+    function setCreateForm(open) {
+      folderForm.hidden = !open;
+      newFolder.setAttribute('aria-expanded', String(open));
+      nameInput.setCustomValidity('');
+      if (open) nameInput.focus();
+      else { nameInput.value = ''; newFolder.focus(); }
+    }
+    newFolder.addEventListener('click', () => setCreateForm(folderForm.hidden), events);
+    cancelCreate.addEventListener('click', () => setCreateForm(false), events);
+    nameInput.addEventListener('input', () => nameInput.setCustomValidity(''), events);
+    folderList.addEventListener('click', event => {
+      const chosen = event.target.closest('[data-folder-id]');
+      if (!chosen || chosen.dataset.folderId === folderId) return;
+      folderId = chosen.dataset.folderId;
+      for (const item of folderList.children) item.setAttribute('aria-pressed', String(item === chosen));
+      if (session.ready && !session.busy) status.textContent = '';
+      drawFolder();
+    }, events);
+    zoomClose.addEventListener('click', () => zoom.close(), events);
+    zoom.addEventListener('click', event => {
+      if (event.target !== zoom) return;
+      const rect = zoom.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right ||
+          event.clientY < rect.top || event.clientY > rect.bottom) zoom.close();
+    }, events);
+    zoom.addEventListener('close', () => {
+      if (zoom.open) return;
+      full.removeAttribute('src');
+      if (session.previewUrl) {
+        URL.revokeObjectURL(session.previewUrl);
+        session.previewUrl = null;
       }
     }, events);
-    dialog.addEventListener('close', () => full.removeAttribute('src'), events);
-    add.addEventListener('click', () => fileInput.click(), events);
+    cancelMove.addEventListener('click', () => move.close(), events);
+    move.addEventListener('cancel', event => {
+      if (session.busy) event.preventDefault();
+    }, events);
 
-    function addCard(url, title, description) {
-      const card = el('article', 'ref-card');
-      const picture = el('button', 'ref-picture');
-      picture.type = 'button';
-      picture.setAttribute('aria-label', title + ' 사진 크게 보기');
-      const thumb = el('img', 'ref-thumb');
-      thumb.alt = '';
-      thumb.loading = 'lazy';
-      thumb.src = url;
-      picture.append(thumb);
-      picture.addEventListener('click', () => {
-        dialogTitle.textContent = title;
-        full.alt = title + ' 자료 사진';
-        full.src = url;
-        dialog.showModal();
-      }, events);
-      const caption = el('div', 'ref-caption');
-      caption.append(el('h3', 'ref-name', title));
-      if (description) caption.append(el('p', 'ref-description', description));
-      card.append(picture, caption);
-      grid.append(card);
-      total.textContent = '보관한 사진 ' + grid.childElementCount + '장';
+    function runChange(work) {
+      if (!session.ready || session.busy) return;
+      session.busy = true;
+      updateControls();
+      const task = (async () => {
+        try {
+          const result = await work();
+          if (current !== session) return;
+          try { snapshot = await library.list(session.db, lectureCards); }
+          catch {
+            if (current === session) {
+              session.ready = false;
+              if (move.open) move.close();
+              status.textContent = '변경 사항을 저장했어요. 새 목록을 보려면 사진기록을 다시 열어 주세요.';
+            }
+            return;
+          }
+          if (current !== session) return;
+          const focusHeading = result.focus && !zoom.open;
+          if (result.selectFolder) folderId = result.selectFolder;
+          if (result.created && !folderForm.hidden) setCreateForm(false);
+          if (move.open) move.close();
+          draw();
+          status.textContent = result.message;
+          if (focusHeading) total.focus({preventScroll: true});
+        } catch (error) {
+          if (current !== session) return;
+          const message = error.name === 'QuotaExceededError'
+            ? '브라우저 저장 공간이 부족해요. 크기가 작은 사진으로 다시 시도해 주세요.'
+            : (error instanceof RangeError ? error.message : '저장하지 못했어요. 브라우저의 저장 공간과 설정을 확인해 주세요.');
+          if (move.open) moveStatus.textContent = message;
+          status.textContent = message;
+        } finally {
+          session.busy = false;
+          if (current === session) updateControls();
+        }
+      })();
+      writes.add(task);
+      session.pending = task;
+      task.then(() => { writes.delete(task); session.pending = null; });
     }
 
-    function addStoredPhoto(photo) {
-      const url = URL.createObjectURL(photo.blob);
-      session.urls.push(url);
-      addCard(url, photo.name, '');
-    }
+    folderForm.addEventListener('submit', event => {
+      event.preventDefault();
+      const text = nameInput.value.trim();
+      if (!text) {
+        nameInput.setCustomValidity('폴더 이름을 입력해 주세요.');
+        nameInput.reportValidity();
+        return;
+      }
+      const original = folderId;
+      runChange(async () => {
+        const folder = await library.createFolder(session.db, text);
+        return {created: true, selectFolder: original === folderId ? folder.id : null, focus: original === folderId,
+          message: '‘' + folder.name + '’ 폴더를 만들었어요.'};
+      });
+    }, events);
 
-    (window.lectureImages || []).forEach((src, i) => {
-      if (src && lectureCards[i]) addCard(src, ...lectureCards[i]);
-    });
-    if (!grid.childElementCount) total.textContent = '보관한 사진 0장';
-
-    try {
-      const db = await openLibrary();
-      if (session !== current) { db.close(); return; }
-      session.db = db;
-      const saved = await listPhotos(db);
-      if (session !== current) return;
-      saved.forEach(addStoredPhoto);
-      add.disabled = false;
-    } catch {
-      if (session === current) status.textContent = '이 브라우저에서 사진 저장소를 열 수 없어요. 사진 추가는 저장소를 사용할 수 있는 브라우저에서 시도해 주세요.';
-      return;
-    }
-
-    async function addSelectedPhotos() {
+    add.addEventListener('click', () => { pickingFor = folderId; fileInput.click(); }, events);
+    fileInput.addEventListener('change', () => {
       const files = Array.from(fileInput.files);
       fileInput.value = '';
+      const destination = pickingFor || folderId;
+      pickingFor = null;
       if (!files.length) return;
-      add.disabled = true;
+      const name = snapshot.folders.find(folder => folder.id === destination).name;
       status.textContent = '사진을 확인하고 있어요…';
-      try {
+      runChange(async () => {
         const valid = [];
-        for (const file of files) {
-          if (session !== current) return;
-          if (await isReadablePhoto(file)) valid.push({ name: file.name, blob: file });
-        }
-        if (session !== current) return;
-        if (!valid.length) {
-          status.textContent = '사진을 열 수 없어요. JPG, PNG, WebP, GIF, AVIF 또는 BMP 파일을 골라 주세요.';
-          return;
-        }
-        await savePhotos(session.db, valid);
-        if (session !== current) return;
-        valid.forEach(addStoredPhoto);
+        for (const file of files) if (await isReadablePhoto(file)) valid.push({name: file.name, blob: file});
+        if (!valid.length) throw new RangeError('사진을 열 수 없어요. JPG, PNG, WebP, GIF, AVIF 또는 BMP 파일을 골라 주세요.');
+        await library.addPhotos(session.db, destination, valid);
         const skipped = files.length - valid.length;
-        status.textContent = '사진 ' + valid.length + '장을 이 브라우저에 저장했어요.' +
-          (skipped ? ' 열 수 없는 파일 ' + skipped + '개는 건너뛰었어요.' : '');
-      } catch (error) {
-        if (session === current) status.textContent = error.name === 'QuotaExceededError'
-          ? '브라우저 저장 공간이 부족해요. 크기가 작은 사진으로 다시 시도해 주세요.'
-          : '사진을 저장하지 못했어요. 브라우저의 저장 공간과 설정을 확인해 주세요.';
-      } finally {
-        if (session === current) add.disabled = false;
+        return {message: '‘' + name + '’에 사진 ' + valid.length + '장을 저장했어요.' +
+          (skipped ? ' 열 수 없는 파일 ' + skipped + '개는 건너뛰었어요.' : '')};
+      });
+    }, events);
+    moveForm.addEventListener('submit', event => {
+      event.preventDefault();
+      const photo = movingPhoto;
+      const destination = snapshot.folders.find(folder => folder.id === target.value);
+      if (!photo || !destination) return;
+      runChange(async () => {
+        await library.movePhoto(session.db, photo.id, destination.id);
+        return {message: '‘' + destination.name + '’ 폴더로 사진을 옮겼어요.', focus: move.open};
+      });
+    }, events);
+
+    draw();
+    status.textContent = '사진 보관함을 열고 있어요.';
+    try {
+      await Promise.all([...writes]);
+      if (current !== session) return;
+      const db = await library.open();
+      if (current !== session) { db.close(); return; }
+      session.db = db;
+      snapshot = await library.list(db, lectureCards);
+      if (current !== session) return;
+      session.ready = true;
+      draw();
+      status.textContent = '';
+    } catch (error) {
+      if (current === session) {
+        session.db?.close();
+        session.db = null;
+        status.textContent = error.name === 'BlockedError'
+          ? '다른 탭의 하루결이 사진 저장소를 사용 중이에요. 해당 탭을 닫고 사진기록을 다시 열어 주세요.'
+          : '이 브라우저의 사진 저장소를 열 수 없어 기본 강의 사진만 보여드려요. 저장소 접근을 허용한 뒤 사진기록을 다시 열어 주세요.';
       }
     }
-    fileInput.addEventListener('change', () => { session.upload = addSelectedPhotos(); }, events);
   }
 
+  window.readPhotoRecordsForExport = readPhotoRecordsForExport;
+  window.readLectureNotesForExport = readPhotoRecordsForExport;
   window.renderReferences = renderReferences;
   window.clearReferences = clearReferences;
 })();
@@ -1817,8 +2353,8 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
       title.textContent = '월간 회고';
       caption.textContent = '한 달의 장면을 다시 읽고, 다음 달에 해 볼 일을 적어요.';
     } else {
-      title.textContent = '강의 노트';
-      caption.textContent = '다이어리에 담고 싶은 아이디어를 사진으로 모아 두세요.';
+      title.textContent = '사진기록';
+      caption.textContent = '기억하고 싶은 장면을 주제별 폴더에 모아 두세요.';
     }
   }
 
@@ -2402,13 +2938,14 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
       const entries = snapshotEntries();
       const days = Array.from(entries.keys()).sort();
       const sheets = [...dailySheets(entries, days), ...reviewSheets(entries, days)];
-      const {photos, complete} = await window.readLectureNotesForExport();
-      sheets.push(sheet('강의 노트', [
-        ['구분', 15], ['제목 또는 파일명', 40], ['설명', 64], ['파일 형식', 18], ['파일 크기(바이트)', 21]
-      ], photos.map(photo => [photo.source, photo.name, photo.description, photo.type, photo.size])));
+      const {photos, complete} = await window.readPhotoRecordsForExport();
+      const byFolder = photos.slice().sort((a, b) => a.folderName.localeCompare(b.folderName, 'ko'));
+      sheets.push(sheet('사진기록', [
+        ['폴더', 24], ['구분', 15], ['제목 또는 파일명', 40], ['설명', 64], ['파일 형식', 18], ['파일 크기(바이트)', 21]
+      ], byFolder.map(photo => [photo.folderName, photo.source, photo.name, photo.description, photo.type, photo.size])));
       await window.DiaryWorkbook.download(sheets, '하루결-' + data.today() + '.xlsx');
       status.textContent = complete ? '엑셀 파일 다운로드를 시작했어요.' :
-        '엑셀 파일 다운로드를 시작했어요. 사진 보관함을 읽지 못해 추가한 사진 목록이 빠졌을 수 있어요.';
+        '엑셀 파일 다운로드를 시작했어요. 사진 저장소를 열 수 없어 기본 사진 목록만 담았어요.';
     } catch (error) {
       status.textContent = error instanceof RangeError ? error.message :
         '엑셀 파일을 만들 수 없어요. 브라우저가 기록 저장소를 사용할 수 있는지 확인한 뒤 다시 시도해 주세요.';

@@ -92,13 +92,14 @@
       const entries = snapshotEntries();
       const days = Array.from(entries.keys()).sort();
       const sheets = [...dailySheets(entries, days), ...reviewSheets(entries, days)];
-      const {photos, complete} = await window.readLectureNotesForExport();
-      sheets.push(sheet('강의 노트', [
-        ['구분', 15], ['제목 또는 파일명', 40], ['설명', 64], ['파일 형식', 18], ['파일 크기(바이트)', 21]
-      ], photos.map(photo => [photo.source, photo.name, photo.description, photo.type, photo.size])));
+      const {photos, complete} = await window.readPhotoRecordsForExport();
+      const byFolder = photos.slice().sort((a, b) => a.folderName.localeCompare(b.folderName, 'ko'));
+      sheets.push(sheet('사진기록', [
+        ['폴더', 24], ['구분', 15], ['제목 또는 파일명', 40], ['설명', 64], ['파일 형식', 18], ['파일 크기(바이트)', 21]
+      ], byFolder.map(photo => [photo.folderName, photo.source, photo.name, photo.description, photo.type, photo.size])));
       await window.DiaryWorkbook.download(sheets, '하루결-' + data.today() + '.xlsx');
       status.textContent = complete ? '엑셀 파일 다운로드를 시작했어요.' :
-        '엑셀 파일 다운로드를 시작했어요. 사진 보관함을 읽지 못해 추가한 사진 목록이 빠졌을 수 있어요.';
+        '엑셀 파일 다운로드를 시작했어요. 사진 저장소를 열 수 없어 기본 사진 목록만 담았어요.';
     } catch (error) {
       status.textContent = error instanceof RangeError ? error.message :
         '엑셀 파일을 만들 수 없어요. 브라우저가 기록 저장소를 사용할 수 있는지 확인한 뒤 다시 시도해 주세요.';
