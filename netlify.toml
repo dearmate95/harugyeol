@@ -1,7 +1,7 @@
 "$schema" = "https://open-api.netlify.com/netlify.schema.json"
 
 [build]
-  command = "python3 src/build.py && mkdir -p dist && cp -R pwa/. dist/ && cp '하루결.html' dist/index.html"
+  command = "python3 src/build.py && mkdir -p dist && cp -R pwa/. dist/ && cp pwa/manifest.json dist/manifest.webmanifest && cp '하루결.html' dist/index.html"
   publish = "dist"
 
 [build.environment]
@@ -14,8 +14,3 @@
   for = "/sw.js"
   [headers.values]
     Cache-Control = "no-cache"
-
-[[headers]]
-  for = "/manifest.webmanifest"
-  [headers.values]
-    Content-Type = "application/manifest+json; charset=utf-8"
