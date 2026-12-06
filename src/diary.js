@@ -431,6 +431,7 @@
     return;
   }
   drawHero();
+  for (const field of fields) field.disabled = false;
   main.inert = nav.inert = false;
   main.removeAttribute('aria-busy');
 })();
