@@ -29,7 +29,10 @@ function pushEndpoint(value) {
   const host = url.hostname;
   const path = url.pathname;
   // Only browser push services can become delivery destinations.
-  const supported = (host === 'fcm.googleapis.com' && /^\/(?:fcm\/send|wp)\/[^/]/.test(path))
+  // Chromium's beta and unbranded builds may use Google's alternate push service.
+  // These exact hosts and prefixes come from Chromium's push_messaging_constants.cc.
+  const supported = (host === 'fcm.googleapis.com' && /^\/(?:fcm\/send|(?:preprod\/)?wp)\/[^/]/.test(path))
+    || (host === 'jmt17.google.com' && /^\/fcm\/send\/[^/]/.test(path))
     || ((host === 'push.services.mozilla.com' || host.endsWith('.push.services.mozilla.com')) && path.startsWith('/wpush/'))
     || (host.endsWith('.push.apple.com') && path.length > 1)
     || (host.endsWith('.notify.windows.com') && path.startsWith('/w/'));
