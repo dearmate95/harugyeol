@@ -19,15 +19,23 @@ def read(name):
     return (SOURCE / name).read_text(encoding="utf-8-sig")
 
 
+def manifest_validator():
+    # The standalone page and the API use the same schema, without a browser module fetch.
+    module = (SOURCE.parent / "netlify" / "lib" / "account-manifest.mjs").read_text(encoding="utf-8")
+    body = "\n".join(line.removeprefix("export ") for line in module.splitlines())
+    return "(() => {\n" + body + "\nwindow.validAccountManifest = validManifest;\n})();"
+
+
 def build():
     styles = [read(name) for name in ("diary.css", "weekly.css", "references.css", "reflection-prompt.css", "app-settings.css")]
     styles.append(':root{--cover-image:url("' + jpeg_url("journal-cover.jpg") + '")}')
     topics = ("3b", "reflection", "patterns", "lab", "questions", "evidence", "daily-ai", "longterm")
     photos = [jpeg_url(f"lecture-{topic}.jpg") for topic in topics]
-    scripts = ["window.lectureImages = " + json.dumps(photos) + ";"]
+    scripts = ["window.lectureImages = " + json.dumps(photos) + ";", manifest_validator()]
     scripts.extend(read(name) for name in (
+        "account-baseline.js", "account-storage.js", "account-merge.js",
         "diary-data.js", "icons.js", "reflection-prompt.js", "weekly.js", "photo-library.js", "references.js",
-        "diary.js", "diary-workbook.js", "diary-export.js", "app-settings.js",
+        "account-sync.js", "diary.js", "diary-workbook.js", "diary-export.js", "app-settings.js", "account-ui.js",
     ))
     html = read("diary.template.html").replace("/* DIARY_STYLES */", "\n".join(styles))
     html = html.replace("<!-- DIARY_SCRIPTS -->", "\n".join("<script>\n" + js + "\n</script>" for js in scripts))

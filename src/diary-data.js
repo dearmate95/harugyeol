@@ -118,7 +118,8 @@
 
   function readableStorage() {
     try {
-      return globalThis.localStorage;
+      const storage = globalThis.localStorage;
+      return storage ? globalThis.AccountStorage?.records || storage : null;
     } catch {
       // A privacy setting can block localStorage on file URLs. Writing still reports the error.
       return null;
@@ -135,7 +136,7 @@
   function put(date, raw) {
     parseDay(date);
     const entry = normalize(raw);
-    const storage = globalThis.localStorage;
+    const storage = readableStorage();
     if (!storage) throw new Error('이 브라우저에서 기록을 저장할 수 없어요.');
     const key = prefix + date;
     if (hasContent(entry)) storage.setItem(key, JSON.stringify(entry));
@@ -146,8 +147,8 @@
     const storage = readableStorage();
     if (!storage) return [];
     const result = [];
-    for (let index = 0; index < storage.length; index++) {
-      const key = storage.key(index);
+    const keys = typeof storage.keys === 'function' ? storage.keys() : Array.from({length: storage.length}, (_, i) => storage.key(i));
+    for (const key of keys) {
       if (!key || !key.startsWith(prefix)) continue;
       const date = key.slice(prefix.length);
       if (datePattern.test(date) && hasContent(get(date))) result.push(date);

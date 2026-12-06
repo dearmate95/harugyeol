@@ -8,6 +8,13 @@
   "dependencies": {
     "@netlify/blobs": "11.1.12",
     "@netlify/database": "2.0.4",
+    "@netlify/identity": "2.0.1",
     "web-push": "4.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  },
+  "scripts": {
+    "build:identity": "esbuild src/identity-client.mjs --bundle --platform=browser --format=iife --target=es2020 --minify --drop:console --legal-comments=inline --outfile=pwa/identity-client.js"
   }
 }

@@ -1,13 +1,34 @@
-(() => {
+(async () => {
   'use strict';
 
   const data = window.DiaryData;
   const byId = id => document.getElementById(id);
+  const main = byId('main');
+  const nav = document.querySelector('.topbar nav');
+  function unavailable() {
+    main.inert = nav.inert = true;
+    main.removeAttribute('aria-busy');
+    byId('foot-state').textContent = '기록을 열 수 없어요. 설정에서 계정과 기기 저장소를 확인한 뒤 다시 열어 주세요.';
+  }
+  main.inert = nav.inert = true;
+  main.setAttribute('aria-busy', 'true');
+  byId('foot-state').textContent = '열어 볼 기록을 확인하고 있어요.';
+  try {
+    const account = window.HaruAccount;
+    if (account?.ready) await account.ready;
+    else if (location.protocol !== 'file:') throw new Error();
+  } catch {
+    unavailable();
+    return;
+  }
+  const signedIn = Boolean(window.HaruAccount?.getState()?.user);
+  const deviceLabel = signedIn ? '이 기기에 보관' : '브라우저 보관';
   const daily = byId('daily-view');
   const fields = Array.from(daily.querySelectorAll('[data-field]'));
   const events = byId('events');
   const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
-  const defaultFoot = '기록은 이 브라우저에 자동 저장됩니다.';
+  const defaultFoot = signedIn ? '기록은 이 기기에 먼저 저장되고 계정과 동기화됩니다.' :
+    '기록은 이 브라우저에 자동 저장됩니다.';
   let selected = data.today();
   let month = selected.slice(0, 7);
   let view = 'daily';
@@ -225,18 +246,39 @@
       drawCalendar();
       drawMonthPreview();
     }
-    const message = hasRecord ? '이 브라우저에 저장했어요.' : '기록을 비웠어요.';
+    const savedMessage = signedIn ? '이 기기에 저장했어요.' : '이 브라우저에 저장했어요.';
+    const message = hasRecord ? savedMessage : '기록을 비웠어요.';
     if (byId('save-line').textContent !== message) byId('save-line').textContent = message;
     return true;
   }
 
   function finishEdits() {
     if (!dirty || save()) return true;
+    if (byId('app-settings').open) byId('app-settings').close();
     const focusTarget = daily.querySelector('[aria-invalid]') || lastEdited;
     focusTarget?.focus();
     inlineError.scrollIntoView({block: 'nearest'});
     return false;
   }
+
+  window.haruCanLeaveDiary = () => {
+    if (!finishEdits()) return false;
+    const pending = window.retryReviewNotes();
+    if (!pending) return true;
+    if (byId('app-settings').open) byId('app-settings').close();
+    try {
+      switchView(pending.view);
+      const container = byId(pending.view + '-view');
+      const render = pending.view === 'weekly' ? window.renderWeekly : window.renderMonthly;
+      render(container, pending.key, openDate);
+      const note = container.querySelector('.wk-note-input');
+      note.focus();
+      note.scrollIntoView({block: 'nearest'});
+    } catch {
+      byId('foot-state').textContent = '회고 메모가 아직 저장되지 않았어요. 이 창에서 기기의 저장 공간을 확인해 주세요.';
+    }
+    return false;
+  };
 
   window.readDailyDraftForExport = () => {
     if (!dirty) return null;
@@ -249,7 +291,7 @@
   function loadDay(entry) {
     dirty = false;
     clearError();
-    setDevice('브라우저 보관');
+    setDevice(deviceLabel);
     lastEdited = null;
     fields.forEach(field => { field.value = entry[field.dataset.field]; });
     byId('why-panel').open = Boolean(entry.why.trim());
@@ -287,7 +329,7 @@
     if (view === 'refs') window.clearReferences();
     if (view !== 'daily') byId(view + '-view').replaceChildren();
     view = next;
-    setDevice('브라우저 보관');
+    setDevice(deviceLabel);
     document.querySelectorAll('nav [data-view]').forEach(button => {
       const active = button.dataset.view === next;
       byId(button.dataset.view + '-view').hidden = !active;
@@ -341,23 +383,54 @@
     switchView('daily');
   });
   window.addEventListener('beforeunload', event => {
-    if (dirty) {
+    if (window.HaruAccount?.getState()?.closingPrivateView) return;
+    if (dirty || window.hasUnsavedReviewNotes()) {
       event.preventDefault();
       event.returnValue = '';
     }
   });
+  function refreshRecords(key, restored = false) {
+    const dailyChanged = key === null || key.startsWith('three-b-diary.v1.day.');
+    if (dailyChanged) {
+      marked = new Set(data.dates());
+      drawCalendar();
+      drawMonthPreview();
+      const selectedChanged = key === null || key === 'three-b-diary.v1.day.' + selected;
+      if (selectedChanged && !dirty && (restored || !daily.contains(document.activeElement))) {
+        loadDay(data.get(selected));
+      }
+    }
+    if (view === 'refs' && restored) window.renderReferences(byId('refs-view'));
+    if (view !== 'weekly' && view !== 'monthly') return;
+    const container = byId(view + '-view');
+    const note = container.querySelector('.wk-note-input');
+    const period = note?.id.split('-note-')[1];
+    if (!period || (!restored && note === document.activeElement)) return;
+    if (!dailyChanged && key !== 'harugyeol.' + view + '-note.' + period) return;
+    const render = view === 'weekly' ? window.renderWeekly : window.renderMonthly;
+    render(container, period, openDate);
+  }
+  function refreshSafely(key, restored) {
+    try { refreshRecords(key, restored); }
+    catch { unavailable(); }
+  }
   window.addEventListener('storage', event => {
-    if (event.key !== null && !event.key.startsWith('three-b-diary.v1.day.')) return;
-    marked = new Set(data.dates());
-    drawCalendar();
-    drawMonthPreview();
-    if (dirty) return;
-    const changedSelectedDay = event.key === null || event.key.endsWith(selected);
-    if (changedSelectedDay && !daily.contains(document.activeElement)) loadDay(data.get(selected));
+    if (event.storageArea && event.storageArea !== localStorage) return;
+    if (event.key === null) { refreshSafely(null, true); return; }
+    const key = window.AccountStorage ? window.AccountStorage.logicalKey(event.key) : event.key;
+    if (key) refreshSafely(key);
   });
+  window.addEventListener('harugyeol:cache-restored', () => refreshSafely(null, true));
 
   window.decorateIcons();
-  marked = new Set(data.dates());
-  loadDay(data.get(selected));
+  try {
+    marked = new Set(data.dates());
+    loadDay(data.get(selected));
+  } catch {
+    unavailable();
+    return;
+  }
   drawHero();
+  main.inert = nav.inert = false;
+  main.removeAttribute('aria-busy');
 })();

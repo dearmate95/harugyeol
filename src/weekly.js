@@ -9,6 +9,7 @@
   ];
   const numberFormat = new Intl.NumberFormat('ko-KR');
   const unsavedNotes = new Map();
+  const noteStorage = () => window.AccountStorage?.records || localStorage;
 
   function element(tag, className, content) {
     const node = document.createElement(tag);
@@ -66,9 +67,29 @@
     summary: key => window.DiaryData.summaryWeek(key)
   };
 
+  function saveNote(key, text) {
+    if (text.trim()) noteStorage().setItem(key, text);
+    else noteStorage().removeItem(key);
+    unsavedNotes.delete(key);
+  }
+
+  window.hasUnsavedReviewNotes = () => unsavedNotes.size > 0;
+  window.retryReviewNotes = () => {
+    for (const [key, text] of unsavedNotes) {
+      try { saveNote(key, text); }
+      catch {
+        const period = key.startsWith(weekly.notePrefix) ? weekly : monthly;
+        return {view: period === weekly ? 'weekly' : 'monthly', key: key.slice(period.notePrefix.length)};
+      }
+    }
+    return null;
+  };
+
   window.readReviewNotesForExport = () => {
     const keys = new Set(unsavedNotes.keys());
-    for (let i = 0; i < localStorage.length; i++) keys.add(localStorage.key(i));
+    const storage = noteStorage();
+    const savedKeys = typeof storage.keys === 'function' ? storage.keys() : Array.from({length: storage.length}, (_, i) => storage.key(i));
+    for (const key of savedKeys) keys.add(key);
     const sortedKeys = Array.from(keys).sort();
     const notes = {week: [], month: []};
     for (const period of [weekly, monthly]) {
@@ -77,7 +98,7 @@
         if (!key?.startsWith(period.notePrefix)) continue;
         const date = key.slice(period.notePrefix.length);
         if (!pattern.test(date)) continue;
-        const note = unsavedNotes.has(key) ? unsavedNotes.get(key) : localStorage.getItem(key);
+        const note = unsavedNotes.has(key) ? unsavedNotes.get(key) : noteStorage().getItem(key);
         if (note?.trim()) notes[period.name].push([date, note]);
       }
     }
@@ -122,6 +143,20 @@
       ', 모두 ' + shared.length + '일이에요.');
   }
 
+  function accountNoteStatus() {
+    const indicator = document.getElementById('account-indicator');
+    return indicator?.textContent && !indicator.hidden ? '이 기기에 저장됨 · ' + indicator.textContent : '이 기기에 저장됨';
+  }
+
+  // Account settings update the shared indicator when an upload finishes or
+  // connectivity changes. Reflect that same state alongside visible saved notes.
+  window.addEventListener('haru:account', () => queueMicrotask(() => {
+    for (const node of document.querySelectorAll('[data-account-note-saved]')) {
+      const message = accountNoteStatus();
+      if (node.textContent !== message) node.textContent = message;
+    }
+  }));
+
   function reviewNote(period, dateKey) {
     const key = period.notePrefix + dateKey;
     const section = element('section', 'wk-panel wk-note');
@@ -133,11 +168,18 @@
     field.rows = 2;
     field.placeholder = '예) 수요일 점심 뒤에 휴대폰을 놓고 10분 걷기';
     status.setAttribute('role', 'status');
+    const signedIn = Boolean(window.HaruAccount?.getState?.()?.user);
+    function savedMessage() {
+      const filled = Boolean(field.value.trim());
+      status.toggleAttribute('data-account-note-saved', filled && signedIn);
+      if (signedIn) return filled ? accountNoteStatus() : '입력하면 이 기기에 저장돼요.';
+      return filled ? '이 브라우저에 저장됨' : '입력하면 이 브라우저에 저장돼요.';
+    }
     try {
-      field.value = unsavedNotes.has(key) ? unsavedNotes.get(key) : (localStorage.getItem(key) || '');
+      field.value = unsavedNotes.has(key) ? unsavedNotes.get(key) : (noteStorage().getItem(key) || '');
       status.textContent = unsavedNotes.has(key)
         ? '저장 공간을 확인해 주세요. 이 메모는 아직 저장되지 않았어요.'
-        : (field.value ? '이 브라우저에 저장됨' : '입력하면 이 브라우저에 저장돼요.');
+        : savedMessage();
     } catch (error) {
       field.disabled = true;
       status.textContent = '메모를 불러올 수 없어요. 브라우저의 저장 설정을 확인해 주세요.';
@@ -145,11 +187,10 @@
     field.addEventListener('input', () => {
       let message;
       try {
-        if (field.value.trim()) localStorage.setItem(key, field.value);
-        else localStorage.removeItem(key);
-        unsavedNotes.delete(key);
-        message = field.value.trim() ? '이 브라우저에 저장됨' : '입력하면 이 브라우저에 저장돼요.';
+        saveNote(key, field.value);
+        message = savedMessage();
       } catch (error) {
+        status.removeAttribute('data-account-note-saved');
         unsavedNotes.set(key, field.value);
         message = '저장 공간을 확인해 주세요. 이 메모는 아직 저장되지 않았어요.';
       }

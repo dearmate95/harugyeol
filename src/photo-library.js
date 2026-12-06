@@ -11,8 +11,12 @@
   }
 
   function open() {
+    return openNamed(window.AccountStorage?.photoDatabaseName() || databaseName);
+  }
+
+  function openNamed(name) {
     return new Promise((resolve, reject) => {
-      const request = indexedDB.open(databaseName, 3);
+      const request = indexedDB.open(name, 3);
       let blocked = false;
       request.onupgradeneeded = event => {
         // v3 uses the existing stores and prevents v2 clients from reopening them
@@ -56,7 +60,14 @@
     });
   }
 
-  async function transaction(db, stores, mode, run) {
+  function transaction(db, stores, mode, run) {
+    if (mode === 'readwrite' && window.AccountStorage) {
+      return window.AccountStorage.photoMutation(db.name, () => runTransaction(db, stores, mode, run));
+    }
+    return runTransaction(db, stores, mode, run);
+  }
+
+  async function runTransaction(db, stores, mode, run) {
     const tx = db.transaction(stores, mode);
     const done = new Promise((resolve, reject) => {
       tx.oncomplete = resolve;
@@ -201,12 +212,15 @@
         throw new TypeError('추가할 사진 파일을 확인해 주세요.');
       }
     }
+    const prepared = window.AccountStorage ? await window.AccountStorage.preparePhotos(db.name, photos) : photos;
     return transaction(db, ['photos', 'photoMetadata', 'folders'], 'readwrite', async tx => {
       await requireFolder(tx, folderId);
       const originals = tx.objectStore('photos');
       const info = tx.objectStore('photoMetadata');
-      return Promise.all(photos.map(async photo => {
-        const id = await result(originals.add({name: photo.name, blob: photo.blob}));
+      return Promise.all(prepared.map(async photo => {
+        const original = {name: photo.name, blob: photo.blob};
+        if (photo.parts) original.parts = photo.parts;
+        const id = await result(originals.add(original));
         await result(info.add(metadata(id, folderId, photo)));
         return id;
       }));
@@ -236,6 +250,45 @@
     });
   }
 
-  window.PhotoLibrary = Object.freeze({open, fallback, list, createFolder, renameFolder, deleteFolder,
+  async function hasGuestChanges() {
+    const db = await openNamed(databaseName);
+    try {
+      const [folders, metadataCount, originalCount] = await runTransaction(db,
+        ['folders', 'photoMetadata', 'photos'], 'readonly', tx => Promise.all([
+          result(tx.objectStore('folders').getAll()),
+          result(tx.objectStore('photoMetadata').count()),
+          result(tx.objectStore('photos').count())
+        ]));
+      return metadataCount > 0 || originalCount > 0 || folders.length !== defaultFolders.length ||
+        defaultFolders.some(expected => !folders.some(item => item.id === expected.id && item.name === expected.name));
+    } finally { db.close(); }
+  }
+
+  async function exportRaw(name) {
+    const db = await openNamed(name);
+    const stores = ['folders', 'photoMetadata', 'photos'];
+    try {
+      const [folders, photoMetadata, photos] = await runTransaction(db, stores, 'readonly', tx =>
+        Promise.all(stores.map(store => result(tx.objectStore(store).getAll()))));
+      return {folders: folders.map(({id, name}) => ({id, name})), photoMetadata, photos};
+    } finally { db.close(); }
+  }
+
+  async function restoreRaw(name, {folders, photoMetadata, photos}) {
+    const db = await openNamed(name);
+    try {
+      await runTransaction(db, ['folders', 'photoMetadata', 'photos'], 'readwrite', async tx => {
+        const folderStore = tx.objectStore('folders');
+        await result(folderStore.clear());
+        await Promise.all([
+          ...folders.map(folder => result(folderStore.add({...folder, nameKey: folder.name.normalize('NFC').toLocaleLowerCase('ko')}))),
+          ...photoMetadata.map(photo => result(tx.objectStore('photoMetadata').add(photo))),
+          ...photos.map(photo => result(tx.objectStore('photos').add(photo)))
+        ]);
+      });
+    } finally { db.close(); }
+  }
+
+  window.PhotoLibrary = Object.freeze({open, hasGuestChanges, exportRaw, restoreRaw, fallback, list, createFolder, renameFolder, deleteFolder,
     addPhotos, getBlob, movePhoto});
 })();

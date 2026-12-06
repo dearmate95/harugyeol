@@ -37,6 +37,7 @@
       </nav>
       <div class="app-settings-tools">
         <span class="device"><span data-icon="lock"></span> 브라우저 보관</span>
+        <span id="account-indicator" hidden></span>
         <button type="button" class="icon-btn" id="app-settings-open" title="설정" aria-label="설정" aria-haspopup="dialog" aria-controls="app-settings" hidden><span data-icon="settings"></span></button>
       </div>
     </div>
@@ -111,6 +112,31 @@
       <h2 id="app-settings-title">설정</h2>
       <button type="button" class="icon-btn" id="app-settings-close" aria-label="설정 닫기" autofocus><span data-icon="close"></span></button>
     </div>
+    <section class="app-settings-section" id="account-settings" aria-labelledby="account-title">
+      <h3 id="account-title">계정과 동기화</h3>
+      <p id="account-identity"></p>
+      <p id="account-status" role="status" aria-live="polite">계정 상태를 확인하고 있어요.</p>
+      <div class="account-actions">
+        <button type="button" id="account-login" class="ink-button" hidden>Google로 로그인</button>
+        <button type="button" id="account-refresh" class="quiet" hidden>다시 확인</button>
+        <button type="button" id="account-logout" class="quiet" hidden>로그아웃</button>
+      </div>
+      <p id="account-local-keep" class="account-note" hidden>계정에 보내지 못한 변경 사항은 로그아웃해도 이 기기에 남아요. 다음에 같은 계정으로 로그인하면 이어서 동기화할 수 있어요.</p>
+      <div id="account-import-group" class="account-choice" hidden>
+        <p>이 브라우저의 게스트 기록을 현재 계정으로 가져와요. 같은 날짜의 기록이 겹치면 계정에 있던 내용을 유지해요. 게스트 원본은 이 브라우저에 남아요.</p>
+        <button type="button" id="account-import" class="quiet">이 기기의 기록 가져오기</button>
+      </div>
+      <div id="account-conflict" class="account-choice" hidden>
+        <p id="account-conflict-help"></p>
+        <div class="account-actions">
+          <button type="button" id="account-backup" class="quiet" aria-describedby="account-backup-help" hidden>이 기기 변경분 백업</button>
+          <button type="button" id="account-merge" class="ink-button" aria-describedby="account-conflict-help">변경 사항 합치기</button>
+          <button type="button" id="account-use-cloud" class="ink-button" aria-describedby="account-conflict-help account-backup-help" disabled hidden>백업 파일을 확인했어요. 계정 기록 열기</button>
+        </div>
+        <p id="account-backup-help" class="account-note">백업 ZIP에는 이 기기에 저장한 일기와 회고, 사진 폴더 정보, 업로드한 사진 파일이 들어가요.</p>
+      </div>
+      <p id="account-feedback" role="status" aria-live="polite"></p>
+    </section>
     <section class="app-settings-section" aria-labelledby="app-install-title">
       <h3 id="app-install-title">앱 설치</h3>
       <p id="app-install-help"></p>
@@ -138,7 +164,7 @@
     <section class="app-settings-section" aria-labelledby="export-title">
       <h3 id="export-title">기록 내보내기</h3>
       <p>일간 기록, 시간별 활동, 주간·월간 회고와 폴더별 사진 목록을 엑셀 파일로 저장해요.</p>
-      <button type="button" class="quiet" id="export-xlsx"><span data-icon="download"></span>엑셀 다운로드</button>
+      <button type="button" class="quiet" id="export-xlsx" disabled><span data-icon="download"></span>엑셀 다운로드</button>
       <p id="export-status" role="status" aria-live="polite"></p>
     </section>
   </dialog>

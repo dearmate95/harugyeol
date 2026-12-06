@@ -4,6 +4,32 @@
   const data = window.DiaryData;
   const exportButton = document.getElementById('export-xlsx');
   const status = document.getElementById('export-status');
+  const account = window.HaruAccount;
+  const openingMessage = '기록을 연 뒤 엑셀로 내보낼 수 있어요.';
+  const accountMessage = '설정에서 계정 연결을 확인하고 기록을 다시 열어 주세요.';
+  let bootFinished = !account && location.protocol === 'file:';
+  let exporting = false;
+
+  function readyToExport() {
+    return bootFinished && !document.body.inert && !document.getElementById('main').inert &&
+      (account ? account.getState().readyToEdit === true : location.protocol === 'file:') &&
+      typeof window.readDailyDraftForExport === 'function';
+  }
+
+  function updateButton() {
+    const ready = readyToExport();
+    exportButton.disabled = exporting || !ready;
+    if (exporting) return;
+    if (!ready) status.textContent = bootFinished ? accountMessage : openingMessage;
+    else if (status.textContent === openingMessage || status.textContent === accountMessage) status.textContent = '';
+  }
+
+  if (account?.ready) {
+    const afterBoot = () => { bootFinished = true; updateButton(); };
+    Promise.resolve(account.ready).then(afterBoot, afterBoot);
+  }
+  window.addEventListener('haru:account', updateButton);
+  updateButton();
 
   function sheet(name, headers, rows) {
     return {name, columns: headers.map(([header, width]) => ({header, width})), rows};
@@ -85,14 +111,21 @@
   }
 
   exportButton.addEventListener('click', async () => {
-    if (exportButton.disabled) return;
-    exportButton.disabled = true;
+    if (exporting || !readyToExport()) return;
+    exporting = true;
+    updateButton();
     status.textContent = '기록을 모아 엑셀 파일을 만들고 있어요.';
     try {
+      const owner = account?.getState().user?.id;
+      const photoStore = window.AccountStorage?.photoDatabaseName();
       const entries = snapshotEntries();
       const days = Array.from(entries.keys()).sort();
       const sheets = [...dailySheets(entries, days), ...reviewSheets(entries, days)];
       const {photos, complete} = await window.readPhotoRecordsForExport();
+      if (!readyToExport() || owner !== account?.getState().user?.id ||
+          photoStore !== window.AccountStorage?.photoDatabaseName()) {
+        throw new RangeError('열어 둔 기록이 바뀌었어요. 현재 기록을 확인한 뒤 다시 내보내 주세요.');
+      }
       const byFolder = photos.slice().sort((a, b) => a.folderName.localeCompare(b.folderName, 'ko'));
       sheets.push(sheet('사진기록', [
         ['폴더', 24], ['구분', 15], ['제목 또는 파일명', 40], ['설명', 64], ['파일 형식', 18], ['파일 크기(바이트)', 21]
@@ -104,7 +137,8 @@
       status.textContent = error instanceof RangeError ? error.message :
         '엑셀 파일을 만들 수 없어요. 브라우저가 기록 저장소를 사용할 수 있는지 확인한 뒤 다시 시도해 주세요.';
     } finally {
-      exportButton.disabled = false;
+      exporting = false;
+      updateButton();
     }
   });
 })();
