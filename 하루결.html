@@ -366,8 +366,8 @@ h1,h2,h3,p{margin:0}button svg,[data-icon] svg{display:block;width:100%;height:1
 }
 .ref-folder-button[aria-pressed="true"] .ref-folder-count { background: #496653; color: #fffef6; }
 
-.ref-new-folder, .ref-add, .ref-move, .ref-close,
-.ref-folder-form button, .ref-move-dialog button {
+.ref-new-folder, .ref-add, .ref-move, .ref-close, .ref-rename, .ref-delete,
+.ref-folder-form button, :is(.ref-move-dialog, .ref-manage-dialog) button {
   min-height: 44px;
   padding: .45rem .8rem;
   border: 1px solid #c5cbbe;
@@ -380,15 +380,16 @@ h1,h2,h3,p{margin:0}button svg,[data-icon] svg{display:block;width:100%;height:1
 .ref-new-folder { padding-inline: .6rem; }
 .ref-add { padding-inline: 1.1rem; }
 .ref-add::before, .ref-new-folder::before { content: '+' / ''; margin-right: .34em; }
-.ref-add, .ref-folder-form button[type="submit"], .ref-move-dialog button[type="submit"] {
+.ref-add, :is(.ref-folder-form, .ref-move-dialog, .ref-manage-dialog) button[type="submit"] {
   border-color: var(--forest);
   background: var(--forest);
   color: #fffef6;
 }
-.ref-add:hover, .ref-folder-form button[type="submit"]:hover, .ref-move-dialog button[type="submit"]:hover {
+.ref-add:hover, :is(.ref-folder-form, .ref-move-dialog, .ref-manage-dialog) button[type="submit"]:hover {
   background: #243e2e;
 }
-.ref-new-folder:hover, .ref-close:hover, .ref-move:hover { border-color: #7b8a77; background: #f0f3eb; }
+.ref-new-folder:hover, .ref-close:hover, .ref-move:hover, .ref-rename:hover,
+.ref-manage-dialog button[type="button"]:hover { border-color: #7b8a77; background: #f0f3eb; }
 .ref-library button:disabled { opacity: .55; cursor: default; }
 
 .ref-folder-form {
@@ -401,13 +402,14 @@ h1,h2,h3,p{margin:0}button svg,[data-icon] svg{display:block;width:100%;height:1
   border-radius: .35rem;
   background: var(--sheet);
 }
-.ref-folder-form label, .ref-move-dialog label {
+.ref-folder-form label, .ref-move-dialog label, .ref-rename-field label,
+.ref-delete-options legend, .ref-delete-destination label {
   display: block;
   width: 100%;
   font-size: .9rem;
   font-weight: 600;
 }
-.ref-folder-form input, .ref-move-dialog select {
+.ref-folder-form input, .ref-move-dialog select, .ref-rename-field input, .ref-delete-destination select {
   display: block;
   width: 100%;
   min-width: 0;
@@ -425,6 +427,16 @@ h1,h2,h3,p{margin:0}button svg,[data-icon] svg{display:block;width:100%;height:1
 .ref-total, .ref-name, .ref-dialog-title { margin: 0; color: var(--ref-ink); overflow-wrap: anywhere; }
 .ref-total { font: 700 clamp(1.4rem, 2vw, 1.75rem)/1.35 var(--serif); letter-spacing: -.05em; }
 .ref-folder-summary { margin: .22rem 0 0; color: #536253; font-size: .9rem; }
+.ref-folder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  margin: -.5rem 0 1.1rem;
+}
+.ref-delete { color: #833e36; }
+.ref-delete:hover { border-color: #af7368; background: #fbf1ec; }
+.ref-folder-protected { margin: 0; color: #566456; font-size: .88rem; }
 .ref-status { grid-area: status; margin: 0 0 1rem; color: #495a4d; overflow-wrap: anywhere; }
 .ref-status:empty { margin: 0; }
 .ref-empty {
@@ -472,7 +484,7 @@ h1,h2,h3,p{margin:0}button svg,[data-icon] svg{display:block;width:100%;height:1
 .ref-caption > :nth-last-child(2) { padding-bottom: .8rem; }
 .ref-move { margin-top: auto; }
 
-.ref-dialog, .ref-move-dialog {
+.ref-dialog, .ref-move-dialog, .ref-manage-dialog {
   max-width: calc(100% - 1.5rem);
   max-height: 93vh;
   max-height: 93dvh;
@@ -483,7 +495,7 @@ h1,h2,h3,p{margin:0}button svg,[data-icon] svg{display:block;width:100%;height:1
   overflow: auto;
 }
 .ref-dialog { width: min(90vw, 1250px); padding: .9rem; }
-.ref-dialog::backdrop, .ref-move-dialog::backdrop { background: rgb(22 32 27 / 82%); }
+:is(.ref-dialog, .ref-move-dialog, .ref-manage-dialog)::backdrop { background: rgb(22 32 27 / 82%); }
 .ref-dialog-head { margin-bottom: .7rem; }
 .ref-dialog-title { font-size: 1.03rem; }
 .ref-full {
@@ -493,16 +505,51 @@ h1,h2,h3,p{margin:0}button svg,[data-icon] svg{display:block;width:100%;height:1
   max-height: calc(88dvh - 64px);
   object-fit: contain;
 }
-.ref-move-dialog {
+.ref-move-dialog, .ref-manage-dialog {
   width: 25rem;
   padding: clamp(1rem, 4vw, 1.6rem);
   overflow-wrap: anywhere;
 }
-.ref-move-dialog h2 { margin: 0 0 .65rem; font: 700 1.35rem/1.4 var(--serif); }
-.ref-move-dialog p { margin: 0 0 1rem; color: #506056; }
-.ref-move-status:empty { margin: 0; }
-.ref-move-dialog select { margin: .35rem 0 1rem; }
-.ref-move-actions { display: flex; justify-content: flex-end; gap: .5rem; }
+:is(.ref-move-dialog, .ref-manage-dialog) h2 { margin: 0 0 .65rem; font: 700 1.35rem/1.4 var(--serif); }
+:is(.ref-move-dialog, .ref-manage-dialog) p { margin: 0 0 1rem; color: #506056; }
+.ref-move-status:empty, .ref-manage-status:empty { margin: 0; }
+.ref-move-dialog select, .ref-rename-field input { margin: .35rem 0 1rem; }
+.ref-move-actions, .ref-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
+.ref-delete-options { min-width: 0; margin: 0 0 1rem; padding: 0; border: 0; }
+.ref-delete-options legend { padding: 0; }
+.ref-delete-option {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  min-height: 44px;
+  margin-top: .4rem;
+  padding: .55rem .7rem;
+  border: 1px solid var(--ref-line);
+  border-radius: .35rem;
+  line-height: 1.45;
+  cursor: pointer;
+}
+.ref-delete-option input { flex: none; width: 1.05rem; height: 1.05rem; margin: 0; accent-color: var(--forest); }
+.ref-delete-option:has(:checked) { border-color: #80917e; background: #eef2e9; }
+.ref-delete-option:has(:disabled) { color: #687065; cursor: default; }
+.ref-delete-destination { margin: .65rem 0 .8rem; padding-left: .75rem; border-left: 2px solid #bbc6b5; }
+.ref-delete-destination select { margin-top: .3rem; }
+.ref-manage-dialog .ref-delete-warning {
+  padding: .65rem .8rem;
+  border-left: 3px solid #a64d42;
+  background: #fcf0e9;
+  color: #73362e;
+}
+.ref-manage-dialog[data-delete-mode="delete"] .ref-delete-option:has(:checked) {
+  border-color: #b5786e;
+  background: #fbf2ee;
+}
+.ref-manage-dialog[data-delete-mode="delete"] input:checked { accent-color: #833e36; }
+.ref-manage-dialog[data-action="delete"][data-delete-mode="delete"] button[type="submit"] {
+  border-color: #833e36;
+  background: #833e36;
+}
+.ref-manage-dialog[data-action="delete"][data-delete-mode="delete"] button[type="submit"]:hover { background: #6b302b; }
 
 @media (max-width: 1090px) {
   .ref-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1603,9 +1650,12 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
 
   function open() {
     return new Promise((resolve, reject) => {
-      const request = indexedDB.open(databaseName, 2);
+      const request = indexedDB.open(databaseName, 3);
       let blocked = false;
       request.onupgradeneeded = event => {
+        // v3 uses the existing stores and prevents v2 clients from reopening them
+        // without understanding deleted built-ins and a removable lecture folder.
+        if (event.oldVersion >= 2) return;
         const db = request.result;
         if (!event.oldVersion) db.createObjectStore('photos', {keyPath: 'id', autoIncrement: true});
         const folders = db.createObjectStore('folders', {keyPath: 'id'});
@@ -1660,32 +1710,43 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
     }
   }
 
+  function visiblePhotos(info, hasLectures) {
+    const defaultFolder = hasLectures ? 'lectures' : 'unfiled';
+    const byId = new Map(info.map(item => [item.id, item]));
+    const builtins = [];
+    (window.lectureImages || []).forEach((image, index) => {
+      const id = 'builtin:' + index;
+      const item = byId.get(id);
+      if (image && !item?.deleted) builtins.push({id, folderId: item?.folderId || defaultFolder});
+    });
+    return builtins.concat(info.filter(item => typeof item.id === 'number'));
+  }
+
   function snapshot(cards, storedFolders, info) {
     const folders = storedFolders.map(({id, name}) => ({id, name, count: 0}));
     const order = id => id === 'lectures' ? 0 : id === 'unfiled' ? 1 : 2;
     folders.sort((a, b) => order(a.id) - order(b.id) || a.name.localeCompare(b.name, 'ko'));
     const byFolder = new Map(folders.map(folder => [folder.id, folder]));
-    const byPhoto = new Map(info.map(item => [item.id, item]));
     const photos = [];
-    function append(folderId, item) {
-      const folder = byFolder.get(folderId);
-      photos.push({...item, folderId, folderName: folder.name});
+    for (const item of visiblePhotos(info, byFolder.has('lectures'))) {
+      const folder = byFolder.get(item.folderId);
+      if (typeof item.id === 'string') {
+        const builtinIndex = Number(item.id.slice('builtin:'.length));
+        const card = cards[builtinIndex];
+        if (!card) continue;
+        photos.push({...item, folderName: folder.name, builtinIndex, name: card[0],
+          description: card[1], type: 'image/jpeg', source: '기본 강의'});
+      } else {
+        photos.push({...item, folderName: folder.name, source: '추가한 사진'});
+      }
       folder.count++;
-    }
-    cards.forEach(([name, description], builtinIndex) => {
-      if (!window.lectureImages?.[builtinIndex]) return;
-      const id = 'builtin:' + builtinIndex;
-      append(byPhoto.get(id)?.folderId || 'lectures',
-        {id, builtinIndex, name, description, type: 'image/jpeg', source: '기본 강의'});
-    });
-    for (const item of info) {
-      if (typeof item.id === 'number') append(item.folderId, {...item, source: '추가한 사진'});
     }
     return {folders, photos};
   }
 
-  function fallback(cards) {
-    return snapshot(cards, defaultFolders, []);
+  function fallback() {
+    // Until the database is readable we cannot know which built-ins were removed.
+    return {folders: [{id: 'unfiled', name: '미분류', count: 0}], photos: []};
   }
 
   async function list(db, cards) {
@@ -1694,18 +1755,76 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
     return snapshot(cards, folders, info);
   }
 
-  async function createFolder(db, value) {
+  function editableFolder(id) {
+    if (id === 'unfiled') throw new RangeError('미분류 폴더는 항상 보관함에 있어야 해요.');
+  }
+
+  function staleFolder() {
+    return new DOMException('폴더나 사진 목록이 바뀌었어요. 다시 확인한 뒤 시도해 주세요.', 'StaleFolderError');
+  }
+
+  async function verifyFolder(store, id, expectedName) {
+    const folder = await result(store.get(id));
+    if (!folder || (expectedName !== undefined && expectedName !== folder.name)) throw staleFolder();
+  }
+
+  async function writeName(db, id, value, create, expectedName) {
     const name = value.trim().normalize('NFC');
     if (!name || name.length > 80) throw new RangeError('폴더 이름은 1~80자로 입력해 주세요.');
-    const id = 'topic:' + crypto.getRandomValues(new Uint32Array(4)).join('-');
+    const folder = {id, name, nameKey: name.toLocaleLowerCase('ko')};
     try {
-      await transaction(db, ['folders'], 'readwrite', tx =>
-        result(tx.objectStore('folders').add({id, name, nameKey: name.toLocaleLowerCase('ko')})));
+      await transaction(db, ['folders'], 'readwrite', async tx => {
+        const store = tx.objectStore('folders');
+        if (!create) await verifyFolder(store, id, expectedName);
+        await result(create ? store.add(folder) : store.put(folder));
+      });
     } catch (error) {
       if (error.name === 'ConstraintError') throw new RangeError('이미 같은 이름의 폴더가 있어요.');
       throw error;
     }
-    return {id, name, count: 0};
+    return {id, name};
+  }
+
+  async function createFolder(db, value) {
+    const id = 'topic:' + crypto.getRandomValues(new Uint32Array(4)).join('-');
+    return {...await writeName(db, id, value, true), count: 0};
+  }
+
+  async function renameFolder(db, id, newName, expectedName) {
+    editableFolder(id);
+    return writeName(db, id, newName, false, expectedName);
+  }
+
+  async function deleteFolder(db, id, options = {}) {
+    editableFolder(id);
+    const {mode = 'move', targetFolderId = 'unfiled', expectedPhotoIds} = options;
+    if (mode !== 'move' && mode !== 'delete') throw new RangeError('사진을 어떻게 할지 선택해 주세요.');
+    if (mode === 'move' && id === targetFolderId) throw new RangeError('다른 폴더를 선택해 주세요.');
+    if (mode === 'delete' && !Array.isArray(expectedPhotoIds)) throw staleFolder();
+    return transaction(db, ['folders', 'photoMetadata', 'photos'], 'readwrite', async tx => {
+      const folders = tx.objectStore('folders');
+      const info = tx.objectStore('photoMetadata');
+      const originals = tx.objectStore('photos');
+      await verifyFolder(folders, id, options.expectedName);
+      if (mode === 'move') await verifyFolder(folders, targetFolderId, options.expectedTargetName);
+      const [allInfo, lectures] = await Promise.all([result(info.getAll()), result(folders.getKey('lectures'))]);
+      const members = visiblePhotos(allInfo, Boolean(lectures)).filter(item => item.folderId === id);
+      if (expectedPhotoIds !== undefined) {
+        const expected = new Set(expectedPhotoIds);
+        if (expected.size !== members.length || members.some(item => !expected.has(item.id))) throw staleFolder();
+      }
+      await Promise.all(members.map(async item => {
+        if (mode === 'move') {
+          await result(info.put({...item, folderId: targetFolderId}));
+        } else if (typeof item.id === 'string') {
+          await result(info.put({id: item.id, deleted: true}));
+        } else {
+          await Promise.all([result(originals.delete(item.id)), result(info.delete(item.id))]);
+        }
+      }));
+      await result(folders.delete(id));
+      return {count: members.length};
+    });
   }
 
   async function requireFolder(tx, id) {
@@ -1744,6 +1863,7 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
       await requireFolder(tx, folderId);
       const info = tx.objectStore('photoMetadata');
       let photo = await result(info.get(id));
+      if (photo?.deleted) throw staleFolder();
       if (!photo) {
         const builtin = typeof id === 'string' && /^builtin:(0|[1-9]\d*)$/.test(id)
           && window.lectureImages?.[Number(id.slice('builtin:'.length))];
@@ -1754,7 +1874,8 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
     });
   }
 
-  window.PhotoLibrary = Object.freeze({open, fallback, list, createFolder, addPhotos, getBlob, movePhoto});
+  window.PhotoLibrary = Object.freeze({open, fallback, list, createFolder, renameFolder, deleteFolder,
+    addPhotos, getBlob, movePhoto});
 })();
 
 </script>
@@ -1813,7 +1934,7 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
       const {photos} = await window.PhotoLibrary.list(db, lectureCards);
       return {photos, complete: true};
     } catch {
-      return {photos: window.PhotoLibrary.fallback(lectureCards).photos, complete: false};
+      return {photos: [], complete: false};
     } finally { db?.close(); }
   }
 
@@ -1834,7 +1955,7 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
     const session = current;
     current = null;
     session.listeners.abort();
-    for (const dialog of [session.zoom, session.move]) if (dialog.open) dialog.close();
+    for (const dialog of [session.zoom, session.move, session.manage]) if (dialog.open) dialog.close();
     session.full.removeAttribute('src');
     clearGrid(session);
     if (session.previewUrl) URL.revokeObjectURL(session.previewUrl);
@@ -1892,9 +2013,19 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
     fileInput.accept = 'image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp';
     fileInput.hidden = true;
     toolbar.append(heading, add, fileInput);
+    const folderActions = el('div', 'ref-folder-actions');
+    const renameFolder = button('이름 변경', 'ref-rename');
+    const deleteFolder = button('폴더 삭제', 'ref-delete');
+    for (const control of [renameFolder, deleteFolder]) {
+      control.setAttribute('aria-haspopup', 'dialog');
+      control.setAttribute('aria-controls', 'ref-manage');
+      control.setAttribute('aria-describedby', total.id);
+    }
+    const protectedNote = el('p', 'ref-folder-protected', '미분류는 폴더에서 옮긴 사진을 보관하는 기본 폴더예요.');
+    folderActions.append(renameFolder, deleteFolder, protectedNote);
     const empty = el('p', 'ref-empty');
     const grid = el('div', 'ref-grid');
-    contents.append(toolbar, empty, grid);
+    contents.append(toolbar, folderActions, empty, grid);
     const status = el('p', 'ref-status');
     status.setAttribute('role', 'status');
     status.setAttribute('aria-live', 'polite');
@@ -1928,17 +2059,71 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
     moveForm.append(moveHeading, moveName, moveLabel, target, moveStatus, moveActions);
     move.append(moveForm);
 
+    const manage = el('dialog', 'ref-manage-dialog');
+    manage.id = 'ref-manage';
+    const manageForm = el('form');
+    const manageTitle = el('h2', 'ref-manage-title');
+    manageTitle.id = 'ref-manage-title';
+    const description = el('p', 'ref-manage-description');
+    description.id = 'ref-manage-description';
+    manage.setAttribute('aria-labelledby', manageTitle.id);
+    manage.setAttribute('aria-describedby', description.id);
+    const renameField = el('div', 'ref-rename-field');
+    const renameLabel = el('label', '', '새 폴더 이름');
+    renameLabel.htmlFor = 'ref-rename-name';
+    const renameInput = el('input');
+    renameInput.id = renameLabel.htmlFor;
+    renameInput.type = 'text';
+    renameInput.maxLength = 80;
+    renameInput.required = true;
+    renameInput.autocomplete = 'off';
+    renameField.append(renameLabel, renameInput);
+    const choices = el('fieldset', 'ref-delete-options');
+    choices.append(el('legend', '', '폴더 안의 사진'));
+    function deleteOption(value, text) {
+      const label = el('label', 'ref-delete-option');
+      const input = el('input');
+      input.type = 'radio';
+      input.name = 'ref-delete-mode';
+      input.value = value;
+      label.append(input, el('span', '', text));
+      choices.append(label);
+      return input;
+    }
+    const toUnfiled = deleteOption('unfiled', '미분류로 옮기기');
+    const toFolder = deleteOption('folder', '다른 폴더로 옮기기');
+    const destinationField = el('div', 'ref-delete-destination');
+    const destinationLabel = el('label', '', '사진을 옮길 폴더');
+    destinationLabel.htmlFor = 'ref-delete-target';
+    const destinationSelect = el('select');
+    destinationSelect.id = destinationLabel.htmlFor;
+    destinationField.append(destinationLabel, destinationSelect);
+    choices.append(destinationField);
+    const removePhotos = deleteOption('delete', '사진도 함께 삭제하기');
+    const warning = el('p', 'ref-delete-warning', '이 기기의 사진기록에서 삭제한 사진은 복구할 수 없어요.');
+    warning.id = 'ref-delete-warning';
+    removePhotos.setAttribute('aria-describedby', warning.id);
+    const manageStatus = el('p', 'ref-manage-status');
+    manageStatus.setAttribute('role', 'status');
+    const manageActions = el('div', 'ref-dialog-actions');
+    const cancelManage = button('취소');
+    const submitManage = button('저장', '', 'submit');
+    manageActions.append(cancelManage, submitManage);
+    manageForm.append(manageTitle, description, renameField, choices, warning, manageStatus, manageActions);
+    manage.append(manageForm);
+
     const session = {
       db: null, ready: false, busy: false, pending: null, gridVersion: 0,
-      grid, full, zoom, move, urls: new Set(), listeners: new AbortController()
+      grid, full, zoom, move, manage, urls: new Set(), listeners: new AbortController()
     };
     current = session;
-    let snapshot = library.fallback(lectureCards);
+    let snapshot = {folders: [], photos: []};
     let folderId = 'lectures';
     let pickingFor = null;
     let movingPhoto = null;
+    let editing = null;
     const events = {signal: session.listeners.signal};
-    section.append(foldersSection, status, contents, zoom, move);
+    section.append(foldersSection, status, contents, zoom, move, manage);
     container.replaceChildren(section);
 
     function updateControls() {
@@ -1951,6 +2136,12 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
       target.disabled = locked;
       submitMove.disabled = locked;
       cancelMove.disabled = session.busy;
+      renameFolder.disabled = locked;
+      deleteFolder.disabled = locked;
+      renameInput.disabled = locked || manage.dataset.action !== 'rename';
+      choices.disabled = locked;
+      submitManage.disabled = locked;
+      cancelManage.disabled = session.busy;
       for (const btn of grid.querySelectorAll('.ref-move')) btn.disabled = locked;
     }
 
@@ -1964,7 +2155,6 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
         const icon = el('span');
         icon.dataset.icon = 'folder';
         const folderCount = el('span', 'ref-folder-count', String(folder.count) + '장');
-        if (!session.ready) folderCount.hidden = true;
         choose.append(icon, el('span', 'ref-folder-name', folder.name), folderCount);
         return choose;
       });
@@ -1980,11 +2170,12 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
       const folder = snapshot.folders.find(item => item.id === folderId);
       const photos = snapshot.photos.filter(photo => photo.folderId === folderId);
       total.textContent = folder.name;
-      count.textContent = session.ready ? '사진 ' + photos.length + '장' :
-        (photos.length ? '기본 사진 ' + photos.length + '장' : '');
+      protectedNote.hidden = folder.id !== 'unfiled';
+      renameFolder.hidden = deleteFolder.hidden = !protectedNote.hidden;
+      count.textContent = '사진 ' + photos.length + '장';
       add.setAttribute('aria-describedby', total.id);
       empty.hidden = photos.length > 0;
-      empty.textContent = session.ready ? '이 폴더에 첫 사진을 추가해 보세요.' : '저장한 사진을 확인하려면 브라우저 저장소에 접근할 수 있어야 해요.';
+      empty.textContent = '이 폴더에 첫 사진을 추가해 보세요.';
 
       // Only load the bytes for photos that are approaching the viewport.
       const loaders = new WeakMap();
@@ -2009,6 +2200,7 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
         caption.append(name);
         if (photo.description) caption.append(el('p', 'ref-description', photo.description));
         const moveButton = button('폴더 이동', 'ref-move');
+        moveButton.hidden = snapshot.folders.length < 2;
         moveButton.setAttribute('aria-haspopup', 'dialog');
         moveButton.disabled = !session.ready || session.busy;
         caption.append(moveButton);
@@ -2069,10 +2261,37 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
     }
 
     function draw() {
+      if (!snapshot.folders.some(folder => folder.id === folderId)) folderId = 'unfiled';
       drawFolderList();
       drawFolder();
       updateControls();
     }
+
+    function hideOutdatedList() {
+      session.ready = false;
+      for (const dialog of [zoom, move, manage]) if (dialog.open) dialog.close();
+      contents.hidden = true;
+      folderList.replaceChildren();
+      clearGrid(session);
+    }
+
+    // Keep a dialog's original selection until the transaction verifies it.
+    function canRefresh() {
+      return session.ready && !session.busy && !pickingFor && !zoom.open && !move.open && !manage.open;
+    }
+    window.addEventListener('focus', async () => {
+      if (!canRefresh()) return;
+      const before = snapshot;
+      try {
+        const latest = await library.list(session.db, lectureCards);
+        if (current !== session || snapshot !== before || !canRefresh()) return;
+        if (JSON.stringify(latest) !== JSON.stringify(before)) {
+          snapshot = latest;
+          draw();
+          status.textContent = '사진기록을 최신 상태로 불러왔어요.';
+        }
+      } catch { /* Keep the open view when a background refresh is unavailable. */ }
+    }, events);
 
     function setCreateForm(open) {
       folderForm.hidden = !open;
@@ -2112,6 +2331,95 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
       if (session.busy) event.preventDefault();
     }, events);
 
+    function showDeleteChoice() {
+      const mode = removePhotos.checked ? 'delete' : (toFolder.checked ? 'folder' : 'unfiled');
+      manage.dataset.deleteMode = mode;
+      destinationField.hidden = mode !== 'folder';
+      warning.hidden = mode !== 'delete';
+      submitManage.textContent = mode === 'delete' ? '폴더와 사진 삭제' : '폴더 삭제';
+    }
+
+    function openManager(action) {
+      if (session.busy || !session.ready || folderId === 'unfiled') return;
+      const folder = snapshot.folders.find(item => item.id === folderId);
+      if (!folder) return;
+      editing = {id: folder.id, name: folder.name};
+      manage.dataset.action = action;
+      manageStatus.textContent = '';
+      renameField.hidden = action !== 'rename';
+      renameInput.setCustomValidity('');
+      delete manage.dataset.deleteMode;
+      const isRename = action === 'rename';
+      choices.hidden = true;
+      warning.hidden = true;
+      if (isRename) {
+        manageTitle.textContent = '폴더 이름 변경';
+        description.textContent = '현재 이름은 ‘' + folder.name + '’이에요.';
+        renameInput.value = folder.name;
+        submitManage.textContent = '저장';
+      } else {
+        manageTitle.textContent = '폴더 삭제';
+        editing.photoIds = snapshot.photos.filter(photo => photo.folderId === folder.id).map(photo => photo.id);
+        const size = editing.photoIds.length;
+        choices.hidden = size === 0;
+        description.textContent = size ? '‘' + folder.name + '’ 폴더의 사진 ' + size + '장을 어떻게 할까요?' :
+          '‘' + folder.name + '’ 폴더에는 사진이 0장이에요. 빈 폴더를 삭제할까요?';
+        const others = snapshot.folders.filter(item => item.id !== folder.id && item.id !== 'unfiled');
+        toFolder.parentElement.hidden = others.length === 0;
+        toFolder.disabled = others.length === 0;
+        destinationSelect.replaceChildren(...others.map(item => new Option(item.name, item.id)));
+        toUnfiled.checked = true;
+        showDeleteChoice();
+      }
+      updateControls();
+      manage.showModal();
+      if (isRename) { renameInput.focus(); renameInput.select(); }
+      else cancelManage.focus();
+    }
+    renameFolder.addEventListener('click', () => openManager('rename'), events);
+    deleteFolder.addEventListener('click', () => openManager('delete'), events);
+    choices.addEventListener('change', showDeleteChoice, events);
+    renameInput.addEventListener('input', () => renameInput.setCustomValidity(''), events);
+    cancelManage.addEventListener('click', () => manage.close(), events);
+    manage.addEventListener('cancel', event => {
+      if (session.busy) event.preventDefault();
+    }, events);
+
+    manageForm.addEventListener('submit', event => {
+      event.preventDefault();
+      if (!manage.open || !editing || session.busy) return;
+      const {id, name, photoIds} = editing;
+      if (manage.dataset.action === 'rename') {
+        const newName = renameInput.value.trim();
+        if (!newName) {
+          renameInput.setCustomValidity('폴더 이름을 입력해 주세요.');
+          renameInput.reportValidity();
+          return;
+        }
+        runChange(async () => {
+          const folder = await library.renameFolder(session.db, id, newName, name);
+          return {focus: true, message: '폴더 이름을 ‘' + folder.name + '’로 저장했어요.'};
+        });
+        return;
+      }
+      const mode = manage.dataset.deleteMode === 'delete' ? 'delete' : 'move';
+      const targetId = manage.dataset.deleteMode === 'folder' ? destinationSelect.value : 'unfiled';
+      const targetFolder = snapshot.folders.find(item => item.id === targetId);
+      if (!targetFolder || targetId === id) return;
+      const options = {mode, expectedName: name, expectedPhotoIds: photoIds};
+      if (mode === 'move') {
+        options.targetFolderId = targetId;
+        options.expectedTargetName = targetFolder.name;
+      }
+      runChange(async () => {
+        const {count} = await library.deleteFolder(session.db, id, options);
+        let message = '‘' + name + '’ 폴더를 삭제했어요.';
+        if (count && mode === 'move') message += ' 사진 ' + count + '장은 ‘' + targetFolder.name + '’로 옮겼어요.';
+        if (count && mode === 'delete') message = '‘' + name + '’ 폴더와 사진 ' + count + '장을 삭제했어요.';
+        return {focus: true, selectFolder: targetId, message};
+      });
+    }, events);
+
     function runChange(work) {
       if (!session.ready || session.busy) return;
       session.busy = true;
@@ -2123,8 +2431,7 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
           try { snapshot = await library.list(session.db, lectureCards); }
           catch {
             if (current === session) {
-              session.ready = false;
-              if (move.open) move.close();
+              hideOutdatedList();
               status.textContent = '변경 사항을 저장했어요. 새 목록을 보려면 사진기록을 다시 열어 주세요.';
             }
             return;
@@ -2133,20 +2440,39 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
           const focusHeading = result.focus && !zoom.open;
           if (result.selectFolder) folderId = result.selectFolder;
           if (result.created && !folderForm.hidden) setCreateForm(false);
-          if (move.open) move.close();
+          for (const dialog of [move, manage]) if (dialog.open) dialog.close();
           draw();
           status.textContent = result.message;
           if (focusHeading) total.focus({preventScroll: true});
         } catch (error) {
           if (current !== session) return;
+          if (error.name === 'StaleFolderError') {
+            if (manage.open) manage.close();
+            try {
+              snapshot = await library.list(session.db, lectureCards);
+              if (current !== session) return;
+              draw();
+              total.focus({preventScroll: true});
+              status.textContent = '다른 탭에서 폴더나 사진이 바뀌었어요. 최신 목록을 확인한 뒤 다시 시도해 주세요.';
+            } catch {
+              if (current !== session) return;
+              hideOutdatedList();
+              status.textContent = '최신 목록을 불러오려면 사진기록을 다시 열어 주세요.';
+            }
+            return;
+          }
           const message = error.name === 'QuotaExceededError'
             ? '브라우저 저장 공간이 부족해요. 크기가 작은 사진으로 다시 시도해 주세요.'
             : (error instanceof RangeError ? error.message : '저장하지 못했어요. 브라우저의 저장 공간과 설정을 확인해 주세요.');
           if (move.open) moveStatus.textContent = message;
+          if (manage.open) manageStatus.textContent = message;
           status.textContent = message;
         } finally {
           session.busy = false;
-          if (current === session) updateControls();
+          if (current === session) {
+            updateControls();
+            if (manage.open && manage.dataset.action === 'rename') renameInput.focus();
+          }
         }
       })();
       writes.add(task);
@@ -2171,13 +2497,19 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
     }, events);
 
     add.addEventListener('click', () => { pickingFor = folderId; fileInput.click(); }, events);
+    fileInput.addEventListener('cancel', () => { pickingFor = null; }, events);
     fileInput.addEventListener('change', () => {
       const files = Array.from(fileInput.files);
       fileInput.value = '';
       const destination = pickingFor || folderId;
       pickingFor = null;
       if (!files.length) return;
-      const name = snapshot.folders.find(folder => folder.id === destination).name;
+      const folder = snapshot.folders.find(item => item.id === destination);
+      if (!folder) {
+        status.textContent = '사진을 담을 폴더를 다시 선택해 주세요.';
+        return;
+      }
+      const name = folder.name;
       status.textContent = '사진을 확인하고 있어요…';
       runChange(async () => {
         const valid = [];
@@ -2200,7 +2532,8 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
       });
     }, events);
 
-    draw();
+    updateControls();
+    contents.hidden = true;
     status.textContent = '사진 보관함을 열고 있어요.';
     try {
       await Promise.all([...writes]);
@@ -2211,6 +2544,7 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
       snapshot = await library.list(db, lectureCards);
       if (current !== session) return;
       session.ready = true;
+      contents.hidden = false;
       draw();
       status.textContent = '';
     } catch (error) {
@@ -2219,7 +2553,7 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
         session.db = null;
         status.textContent = error.name === 'BlockedError'
           ? '다른 탭의 하루결이 사진 저장소를 사용 중이에요. 해당 탭을 닫고 사진기록을 다시 열어 주세요.'
-          : '이 브라우저의 사진 저장소를 열 수 없어 기본 강의 사진만 보여드려요. 저장소 접근을 허용한 뒤 사진기록을 다시 열어 주세요.';
+          : '사진 저장소를 열 수 없어 보관한 사진을 표시할 수 없어요. 브라우저의 저장소 접근을 허용한 뒤 사진기록을 다시 열어 주세요.';
       }
     }
   }
@@ -2945,7 +3279,7 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
       ], byFolder.map(photo => [photo.folderName, photo.source, photo.name, photo.description, photo.type, photo.size])));
       await window.DiaryWorkbook.download(sheets, '하루결-' + data.today() + '.xlsx');
       status.textContent = complete ? '엑셀 파일 다운로드를 시작했어요.' :
-        '엑셀 파일 다운로드를 시작했어요. 사진 저장소를 열 수 없어 기본 사진 목록만 담았어요.';
+        '엑셀 파일 다운로드를 시작했어요. 사진 저장소를 읽을 수 없어 사진기록 시트는 비어 있어요.';
     } catch (error) {
       status.textContent = error instanceof RangeError ? error.message :
         '엑셀 파일을 만들 수 없어요. 브라우저가 기록 저장소를 사용할 수 있는지 확인한 뒤 다시 시도해 주세요.';

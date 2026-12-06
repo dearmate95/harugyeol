@@ -52,7 +52,7 @@
       const {photos} = await window.PhotoLibrary.list(db, lectureCards);
       return {photos, complete: true};
     } catch {
-      return {photos: window.PhotoLibrary.fallback(lectureCards).photos, complete: false};
+      return {photos: [], complete: false};
     } finally { db?.close(); }
   }
 
@@ -73,7 +73,7 @@
     const session = current;
     current = null;
     session.listeners.abort();
-    for (const dialog of [session.zoom, session.move]) if (dialog.open) dialog.close();
+    for (const dialog of [session.zoom, session.move, session.manage]) if (dialog.open) dialog.close();
     session.full.removeAttribute('src');
     clearGrid(session);
     if (session.previewUrl) URL.revokeObjectURL(session.previewUrl);
@@ -131,9 +131,19 @@
     fileInput.accept = 'image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp';
     fileInput.hidden = true;
     toolbar.append(heading, add, fileInput);
+    const folderActions = el('div', 'ref-folder-actions');
+    const renameFolder = button('이름 변경', 'ref-rename');
+    const deleteFolder = button('폴더 삭제', 'ref-delete');
+    for (const control of [renameFolder, deleteFolder]) {
+      control.setAttribute('aria-haspopup', 'dialog');
+      control.setAttribute('aria-controls', 'ref-manage');
+      control.setAttribute('aria-describedby', total.id);
+    }
+    const protectedNote = el('p', 'ref-folder-protected', '미분류는 폴더에서 옮긴 사진을 보관하는 기본 폴더예요.');
+    folderActions.append(renameFolder, deleteFolder, protectedNote);
     const empty = el('p', 'ref-empty');
     const grid = el('div', 'ref-grid');
-    contents.append(toolbar, empty, grid);
+    contents.append(toolbar, folderActions, empty, grid);
     const status = el('p', 'ref-status');
     status.setAttribute('role', 'status');
     status.setAttribute('aria-live', 'polite');
@@ -167,17 +177,71 @@
     moveForm.append(moveHeading, moveName, moveLabel, target, moveStatus, moveActions);
     move.append(moveForm);
 
+    const manage = el('dialog', 'ref-manage-dialog');
+    manage.id = 'ref-manage';
+    const manageForm = el('form');
+    const manageTitle = el('h2', 'ref-manage-title');
+    manageTitle.id = 'ref-manage-title';
+    const description = el('p', 'ref-manage-description');
+    description.id = 'ref-manage-description';
+    manage.setAttribute('aria-labelledby', manageTitle.id);
+    manage.setAttribute('aria-describedby', description.id);
+    const renameField = el('div', 'ref-rename-field');
+    const renameLabel = el('label', '', '새 폴더 이름');
+    renameLabel.htmlFor = 'ref-rename-name';
+    const renameInput = el('input');
+    renameInput.id = renameLabel.htmlFor;
+    renameInput.type = 'text';
+    renameInput.maxLength = 80;
+    renameInput.required = true;
+    renameInput.autocomplete = 'off';
+    renameField.append(renameLabel, renameInput);
+    const choices = el('fieldset', 'ref-delete-options');
+    choices.append(el('legend', '', '폴더 안의 사진'));
+    function deleteOption(value, text) {
+      const label = el('label', 'ref-delete-option');
+      const input = el('input');
+      input.type = 'radio';
+      input.name = 'ref-delete-mode';
+      input.value = value;
+      label.append(input, el('span', '', text));
+      choices.append(label);
+      return input;
+    }
+    const toUnfiled = deleteOption('unfiled', '미분류로 옮기기');
+    const toFolder = deleteOption('folder', '다른 폴더로 옮기기');
+    const destinationField = el('div', 'ref-delete-destination');
+    const destinationLabel = el('label', '', '사진을 옮길 폴더');
+    destinationLabel.htmlFor = 'ref-delete-target';
+    const destinationSelect = el('select');
+    destinationSelect.id = destinationLabel.htmlFor;
+    destinationField.append(destinationLabel, destinationSelect);
+    choices.append(destinationField);
+    const removePhotos = deleteOption('delete', '사진도 함께 삭제하기');
+    const warning = el('p', 'ref-delete-warning', '이 기기의 사진기록에서 삭제한 사진은 복구할 수 없어요.');
+    warning.id = 'ref-delete-warning';
+    removePhotos.setAttribute('aria-describedby', warning.id);
+    const manageStatus = el('p', 'ref-manage-status');
+    manageStatus.setAttribute('role', 'status');
+    const manageActions = el('div', 'ref-dialog-actions');
+    const cancelManage = button('취소');
+    const submitManage = button('저장', '', 'submit');
+    manageActions.append(cancelManage, submitManage);
+    manageForm.append(manageTitle, description, renameField, choices, warning, manageStatus, manageActions);
+    manage.append(manageForm);
+
     const session = {
       db: null, ready: false, busy: false, pending: null, gridVersion: 0,
-      grid, full, zoom, move, urls: new Set(), listeners: new AbortController()
+      grid, full, zoom, move, manage, urls: new Set(), listeners: new AbortController()
     };
     current = session;
-    let snapshot = library.fallback(lectureCards);
+    let snapshot = {folders: [], photos: []};
     let folderId = 'lectures';
     let pickingFor = null;
     let movingPhoto = null;
+    let editing = null;
     const events = {signal: session.listeners.signal};
-    section.append(foldersSection, status, contents, zoom, move);
+    section.append(foldersSection, status, contents, zoom, move, manage);
     container.replaceChildren(section);
 
     function updateControls() {
@@ -190,6 +254,12 @@
       target.disabled = locked;
       submitMove.disabled = locked;
       cancelMove.disabled = session.busy;
+      renameFolder.disabled = locked;
+      deleteFolder.disabled = locked;
+      renameInput.disabled = locked || manage.dataset.action !== 'rename';
+      choices.disabled = locked;
+      submitManage.disabled = locked;
+      cancelManage.disabled = session.busy;
       for (const btn of grid.querySelectorAll('.ref-move')) btn.disabled = locked;
     }
 
@@ -203,7 +273,6 @@
         const icon = el('span');
         icon.dataset.icon = 'folder';
         const folderCount = el('span', 'ref-folder-count', String(folder.count) + '장');
-        if (!session.ready) folderCount.hidden = true;
         choose.append(icon, el('span', 'ref-folder-name', folder.name), folderCount);
         return choose;
       });
@@ -219,11 +288,12 @@
       const folder = snapshot.folders.find(item => item.id === folderId);
       const photos = snapshot.photos.filter(photo => photo.folderId === folderId);
       total.textContent = folder.name;
-      count.textContent = session.ready ? '사진 ' + photos.length + '장' :
-        (photos.length ? '기본 사진 ' + photos.length + '장' : '');
+      protectedNote.hidden = folder.id !== 'unfiled';
+      renameFolder.hidden = deleteFolder.hidden = !protectedNote.hidden;
+      count.textContent = '사진 ' + photos.length + '장';
       add.setAttribute('aria-describedby', total.id);
       empty.hidden = photos.length > 0;
-      empty.textContent = session.ready ? '이 폴더에 첫 사진을 추가해 보세요.' : '저장한 사진을 확인하려면 브라우저 저장소에 접근할 수 있어야 해요.';
+      empty.textContent = '이 폴더에 첫 사진을 추가해 보세요.';
 
       // Only load the bytes for photos that are approaching the viewport.
       const loaders = new WeakMap();
@@ -248,6 +318,7 @@
         caption.append(name);
         if (photo.description) caption.append(el('p', 'ref-description', photo.description));
         const moveButton = button('폴더 이동', 'ref-move');
+        moveButton.hidden = snapshot.folders.length < 2;
         moveButton.setAttribute('aria-haspopup', 'dialog');
         moveButton.disabled = !session.ready || session.busy;
         caption.append(moveButton);
@@ -308,10 +379,37 @@
     }
 
     function draw() {
+      if (!snapshot.folders.some(folder => folder.id === folderId)) folderId = 'unfiled';
       drawFolderList();
       drawFolder();
       updateControls();
     }
+
+    function hideOutdatedList() {
+      session.ready = false;
+      for (const dialog of [zoom, move, manage]) if (dialog.open) dialog.close();
+      contents.hidden = true;
+      folderList.replaceChildren();
+      clearGrid(session);
+    }
+
+    // Keep a dialog's original selection until the transaction verifies it.
+    function canRefresh() {
+      return session.ready && !session.busy && !pickingFor && !zoom.open && !move.open && !manage.open;
+    }
+    window.addEventListener('focus', async () => {
+      if (!canRefresh()) return;
+      const before = snapshot;
+      try {
+        const latest = await library.list(session.db, lectureCards);
+        if (current !== session || snapshot !== before || !canRefresh()) return;
+        if (JSON.stringify(latest) !== JSON.stringify(before)) {
+          snapshot = latest;
+          draw();
+          status.textContent = '사진기록을 최신 상태로 불러왔어요.';
+        }
+      } catch { /* Keep the open view when a background refresh is unavailable. */ }
+    }, events);
 
     function setCreateForm(open) {
       folderForm.hidden = !open;
@@ -351,6 +449,95 @@
       if (session.busy) event.preventDefault();
     }, events);
 
+    function showDeleteChoice() {
+      const mode = removePhotos.checked ? 'delete' : (toFolder.checked ? 'folder' : 'unfiled');
+      manage.dataset.deleteMode = mode;
+      destinationField.hidden = mode !== 'folder';
+      warning.hidden = mode !== 'delete';
+      submitManage.textContent = mode === 'delete' ? '폴더와 사진 삭제' : '폴더 삭제';
+    }
+
+    function openManager(action) {
+      if (session.busy || !session.ready || folderId === 'unfiled') return;
+      const folder = snapshot.folders.find(item => item.id === folderId);
+      if (!folder) return;
+      editing = {id: folder.id, name: folder.name};
+      manage.dataset.action = action;
+      manageStatus.textContent = '';
+      renameField.hidden = action !== 'rename';
+      renameInput.setCustomValidity('');
+      delete manage.dataset.deleteMode;
+      const isRename = action === 'rename';
+      choices.hidden = true;
+      warning.hidden = true;
+      if (isRename) {
+        manageTitle.textContent = '폴더 이름 변경';
+        description.textContent = '현재 이름은 ‘' + folder.name + '’이에요.';
+        renameInput.value = folder.name;
+        submitManage.textContent = '저장';
+      } else {
+        manageTitle.textContent = '폴더 삭제';
+        editing.photoIds = snapshot.photos.filter(photo => photo.folderId === folder.id).map(photo => photo.id);
+        const size = editing.photoIds.length;
+        choices.hidden = size === 0;
+        description.textContent = size ? '‘' + folder.name + '’ 폴더의 사진 ' + size + '장을 어떻게 할까요?' :
+          '‘' + folder.name + '’ 폴더에는 사진이 0장이에요. 빈 폴더를 삭제할까요?';
+        const others = snapshot.folders.filter(item => item.id !== folder.id && item.id !== 'unfiled');
+        toFolder.parentElement.hidden = others.length === 0;
+        toFolder.disabled = others.length === 0;
+        destinationSelect.replaceChildren(...others.map(item => new Option(item.name, item.id)));
+        toUnfiled.checked = true;
+        showDeleteChoice();
+      }
+      updateControls();
+      manage.showModal();
+      if (isRename) { renameInput.focus(); renameInput.select(); }
+      else cancelManage.focus();
+    }
+    renameFolder.addEventListener('click', () => openManager('rename'), events);
+    deleteFolder.addEventListener('click', () => openManager('delete'), events);
+    choices.addEventListener('change', showDeleteChoice, events);
+    renameInput.addEventListener('input', () => renameInput.setCustomValidity(''), events);
+    cancelManage.addEventListener('click', () => manage.close(), events);
+    manage.addEventListener('cancel', event => {
+      if (session.busy) event.preventDefault();
+    }, events);
+
+    manageForm.addEventListener('submit', event => {
+      event.preventDefault();
+      if (!manage.open || !editing || session.busy) return;
+      const {id, name, photoIds} = editing;
+      if (manage.dataset.action === 'rename') {
+        const newName = renameInput.value.trim();
+        if (!newName) {
+          renameInput.setCustomValidity('폴더 이름을 입력해 주세요.');
+          renameInput.reportValidity();
+          return;
+        }
+        runChange(async () => {
+          const folder = await library.renameFolder(session.db, id, newName, name);
+          return {focus: true, message: '폴더 이름을 ‘' + folder.name + '’로 저장했어요.'};
+        });
+        return;
+      }
+      const mode = manage.dataset.deleteMode === 'delete' ? 'delete' : 'move';
+      const targetId = manage.dataset.deleteMode === 'folder' ? destinationSelect.value : 'unfiled';
+      const targetFolder = snapshot.folders.find(item => item.id === targetId);
+      if (!targetFolder || targetId === id) return;
+      const options = {mode, expectedName: name, expectedPhotoIds: photoIds};
+      if (mode === 'move') {
+        options.targetFolderId = targetId;
+        options.expectedTargetName = targetFolder.name;
+      }
+      runChange(async () => {
+        const {count} = await library.deleteFolder(session.db, id, options);
+        let message = '‘' + name + '’ 폴더를 삭제했어요.';
+        if (count && mode === 'move') message += ' 사진 ' + count + '장은 ‘' + targetFolder.name + '’로 옮겼어요.';
+        if (count && mode === 'delete') message = '‘' + name + '’ 폴더와 사진 ' + count + '장을 삭제했어요.';
+        return {focus: true, selectFolder: targetId, message};
+      });
+    }, events);
+
     function runChange(work) {
       if (!session.ready || session.busy) return;
       session.busy = true;
@@ -362,8 +549,7 @@
           try { snapshot = await library.list(session.db, lectureCards); }
           catch {
             if (current === session) {
-              session.ready = false;
-              if (move.open) move.close();
+              hideOutdatedList();
               status.textContent = '변경 사항을 저장했어요. 새 목록을 보려면 사진기록을 다시 열어 주세요.';
             }
             return;
@@ -372,20 +558,39 @@
           const focusHeading = result.focus && !zoom.open;
           if (result.selectFolder) folderId = result.selectFolder;
           if (result.created && !folderForm.hidden) setCreateForm(false);
-          if (move.open) move.close();
+          for (const dialog of [move, manage]) if (dialog.open) dialog.close();
           draw();
           status.textContent = result.message;
           if (focusHeading) total.focus({preventScroll: true});
         } catch (error) {
           if (current !== session) return;
+          if (error.name === 'StaleFolderError') {
+            if (manage.open) manage.close();
+            try {
+              snapshot = await library.list(session.db, lectureCards);
+              if (current !== session) return;
+              draw();
+              total.focus({preventScroll: true});
+              status.textContent = '다른 탭에서 폴더나 사진이 바뀌었어요. 최신 목록을 확인한 뒤 다시 시도해 주세요.';
+            } catch {
+              if (current !== session) return;
+              hideOutdatedList();
+              status.textContent = '최신 목록을 불러오려면 사진기록을 다시 열어 주세요.';
+            }
+            return;
+          }
           const message = error.name === 'QuotaExceededError'
             ? '브라우저 저장 공간이 부족해요. 크기가 작은 사진으로 다시 시도해 주세요.'
             : (error instanceof RangeError ? error.message : '저장하지 못했어요. 브라우저의 저장 공간과 설정을 확인해 주세요.');
           if (move.open) moveStatus.textContent = message;
+          if (manage.open) manageStatus.textContent = message;
           status.textContent = message;
         } finally {
           session.busy = false;
-          if (current === session) updateControls();
+          if (current === session) {
+            updateControls();
+            if (manage.open && manage.dataset.action === 'rename') renameInput.focus();
+          }
         }
       })();
       writes.add(task);
@@ -410,13 +615,19 @@
     }, events);
 
     add.addEventListener('click', () => { pickingFor = folderId; fileInput.click(); }, events);
+    fileInput.addEventListener('cancel', () => { pickingFor = null; }, events);
     fileInput.addEventListener('change', () => {
       const files = Array.from(fileInput.files);
       fileInput.value = '';
       const destination = pickingFor || folderId;
       pickingFor = null;
       if (!files.length) return;
-      const name = snapshot.folders.find(folder => folder.id === destination).name;
+      const folder = snapshot.folders.find(item => item.id === destination);
+      if (!folder) {
+        status.textContent = '사진을 담을 폴더를 다시 선택해 주세요.';
+        return;
+      }
+      const name = folder.name;
       status.textContent = '사진을 확인하고 있어요…';
       runChange(async () => {
         const valid = [];
@@ -439,7 +650,8 @@
       });
     }, events);
 
-    draw();
+    updateControls();
+    contents.hidden = true;
     status.textContent = '사진 보관함을 열고 있어요.';
     try {
       await Promise.all([...writes]);
@@ -450,6 +662,7 @@
       snapshot = await library.list(db, lectureCards);
       if (current !== session) return;
       session.ready = true;
+      contents.hidden = false;
       draw();
       status.textContent = '';
     } catch (error) {
@@ -458,7 +671,7 @@
         session.db = null;
         status.textContent = error.name === 'BlockedError'
           ? '다른 탭의 하루결이 사진 저장소를 사용 중이에요. 해당 탭을 닫고 사진기록을 다시 열어 주세요.'
-          : '이 브라우저의 사진 저장소를 열 수 없어 기본 강의 사진만 보여드려요. 저장소 접근을 허용한 뒤 사진기록을 다시 열어 주세요.';
+          : '사진 저장소를 열 수 없어 보관한 사진을 표시할 수 없어요. 브라우저의 저장소 접근을 허용한 뒤 사진기록을 다시 열어 주세요.';
       }
     }
   }

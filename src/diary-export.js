@@ -99,7 +99,7 @@
       ], byFolder.map(photo => [photo.folderName, photo.source, photo.name, photo.description, photo.type, photo.size])));
       await window.DiaryWorkbook.download(sheets, '하루결-' + data.today() + '.xlsx');
       status.textContent = complete ? '엑셀 파일 다운로드를 시작했어요.' :
-        '엑셀 파일 다운로드를 시작했어요. 사진 저장소를 열 수 없어 기본 사진 목록만 담았어요.';
+        '엑셀 파일 다운로드를 시작했어요. 사진 저장소를 읽을 수 없어 사진기록 시트는 비어 있어요.';
     } catch (error) {
       status.textContent = error instanceof RangeError ? error.message :
         '엑셀 파일을 만들 수 없어요. 브라우저가 기록 저장소를 사용할 수 있는지 확인한 뒤 다시 시도해 주세요.';

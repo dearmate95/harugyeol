@@ -69,8 +69,8 @@
 }
 .ref-folder-button[aria-pressed="true"] .ref-folder-count { background: #496653; color: #fffef6; }
 
-.ref-new-folder, .ref-add, .ref-move, .ref-close,
-.ref-folder-form button, .ref-move-dialog button {
+.ref-new-folder, .ref-add, .ref-move, .ref-close, .ref-rename, .ref-delete,
+.ref-folder-form button, :is(.ref-move-dialog, .ref-manage-dialog) button {
   min-height: 44px;
   padding: .45rem .8rem;
   border: 1px solid #c5cbbe;
@@ -83,15 +83,16 @@
 .ref-new-folder { padding-inline: .6rem; }
 .ref-add { padding-inline: 1.1rem; }
 .ref-add::before, .ref-new-folder::before { content: '+' / ''; margin-right: .34em; }
-.ref-add, .ref-folder-form button[type="submit"], .ref-move-dialog button[type="submit"] {
+.ref-add, :is(.ref-folder-form, .ref-move-dialog, .ref-manage-dialog) button[type="submit"] {
   border-color: var(--forest);
   background: var(--forest);
   color: #fffef6;
 }
-.ref-add:hover, .ref-folder-form button[type="submit"]:hover, .ref-move-dialog button[type="submit"]:hover {
+.ref-add:hover, :is(.ref-folder-form, .ref-move-dialog, .ref-manage-dialog) button[type="submit"]:hover {
   background: #243e2e;
 }
-.ref-new-folder:hover, .ref-close:hover, .ref-move:hover { border-color: #7b8a77; background: #f0f3eb; }
+.ref-new-folder:hover, .ref-close:hover, .ref-move:hover, .ref-rename:hover,
+.ref-manage-dialog button[type="button"]:hover { border-color: #7b8a77; background: #f0f3eb; }
 .ref-library button:disabled { opacity: .55; cursor: default; }
 
 .ref-folder-form {
@@ -104,13 +105,14 @@
   border-radius: .35rem;
   background: var(--sheet);
 }
-.ref-folder-form label, .ref-move-dialog label {
+.ref-folder-form label, .ref-move-dialog label, .ref-rename-field label,
+.ref-delete-options legend, .ref-delete-destination label {
   display: block;
   width: 100%;
   font-size: .9rem;
   font-weight: 600;
 }
-.ref-folder-form input, .ref-move-dialog select {
+.ref-folder-form input, .ref-move-dialog select, .ref-rename-field input, .ref-delete-destination select {
   display: block;
   width: 100%;
   min-width: 0;
@@ -128,6 +130,16 @@
 .ref-total, .ref-name, .ref-dialog-title { margin: 0; color: var(--ref-ink); overflow-wrap: anywhere; }
 .ref-total { font: 700 clamp(1.4rem, 2vw, 1.75rem)/1.35 var(--serif); letter-spacing: -.05em; }
 .ref-folder-summary { margin: .22rem 0 0; color: #536253; font-size: .9rem; }
+.ref-folder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  margin: -.5rem 0 1.1rem;
+}
+.ref-delete { color: #833e36; }
+.ref-delete:hover { border-color: #af7368; background: #fbf1ec; }
+.ref-folder-protected { margin: 0; color: #566456; font-size: .88rem; }
 .ref-status { grid-area: status; margin: 0 0 1rem; color: #495a4d; overflow-wrap: anywhere; }
 .ref-status:empty { margin: 0; }
 .ref-empty {
@@ -175,7 +187,7 @@
 .ref-caption > :nth-last-child(2) { padding-bottom: .8rem; }
 .ref-move { margin-top: auto; }
 
-.ref-dialog, .ref-move-dialog {
+.ref-dialog, .ref-move-dialog, .ref-manage-dialog {
   max-width: calc(100% - 1.5rem);
   max-height: 93vh;
   max-height: 93dvh;
@@ -186,7 +198,7 @@
   overflow: auto;
 }
 .ref-dialog { width: min(90vw, 1250px); padding: .9rem; }
-.ref-dialog::backdrop, .ref-move-dialog::backdrop { background: rgb(22 32 27 / 82%); }
+:is(.ref-dialog, .ref-move-dialog, .ref-manage-dialog)::backdrop { background: rgb(22 32 27 / 82%); }
 .ref-dialog-head { margin-bottom: .7rem; }
 .ref-dialog-title { font-size: 1.03rem; }
 .ref-full {
@@ -196,16 +208,51 @@
   max-height: calc(88dvh - 64px);
   object-fit: contain;
 }
-.ref-move-dialog {
+.ref-move-dialog, .ref-manage-dialog {
   width: 25rem;
   padding: clamp(1rem, 4vw, 1.6rem);
   overflow-wrap: anywhere;
 }
-.ref-move-dialog h2 { margin: 0 0 .65rem; font: 700 1.35rem/1.4 var(--serif); }
-.ref-move-dialog p { margin: 0 0 1rem; color: #506056; }
-.ref-move-status:empty { margin: 0; }
-.ref-move-dialog select { margin: .35rem 0 1rem; }
-.ref-move-actions { display: flex; justify-content: flex-end; gap: .5rem; }
+:is(.ref-move-dialog, .ref-manage-dialog) h2 { margin: 0 0 .65rem; font: 700 1.35rem/1.4 var(--serif); }
+:is(.ref-move-dialog, .ref-manage-dialog) p { margin: 0 0 1rem; color: #506056; }
+.ref-move-status:empty, .ref-manage-status:empty { margin: 0; }
+.ref-move-dialog select, .ref-rename-field input { margin: .35rem 0 1rem; }
+.ref-move-actions, .ref-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
+.ref-delete-options { min-width: 0; margin: 0 0 1rem; padding: 0; border: 0; }
+.ref-delete-options legend { padding: 0; }
+.ref-delete-option {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  min-height: 44px;
+  margin-top: .4rem;
+  padding: .55rem .7rem;
+  border: 1px solid var(--ref-line);
+  border-radius: .35rem;
+  line-height: 1.45;
+  cursor: pointer;
+}
+.ref-delete-option input { flex: none; width: 1.05rem; height: 1.05rem; margin: 0; accent-color: var(--forest); }
+.ref-delete-option:has(:checked) { border-color: #80917e; background: #eef2e9; }
+.ref-delete-option:has(:disabled) { color: #687065; cursor: default; }
+.ref-delete-destination { margin: .65rem 0 .8rem; padding-left: .75rem; border-left: 2px solid #bbc6b5; }
+.ref-delete-destination select { margin-top: .3rem; }
+.ref-manage-dialog .ref-delete-warning {
+  padding: .65rem .8rem;
+  border-left: 3px solid #a64d42;
+  background: #fcf0e9;
+  color: #73362e;
+}
+.ref-manage-dialog[data-delete-mode="delete"] .ref-delete-option:has(:checked) {
+  border-color: #b5786e;
+  background: #fbf2ee;
+}
+.ref-manage-dialog[data-delete-mode="delete"] input:checked { accent-color: #833e36; }
+.ref-manage-dialog[data-action="delete"][data-delete-mode="delete"] button[type="submit"] {
+  border-color: #833e36;
+  background: #833e36;
+}
+.ref-manage-dialog[data-action="delete"][data-delete-mode="delete"] button[type="submit"]:hover { background: #6b302b; }
 
 @media (max-width: 1090px) {
   .ref-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -12,9 +12,12 @@
 
   function open() {
     return new Promise((resolve, reject) => {
-      const request = indexedDB.open(databaseName, 2);
+      const request = indexedDB.open(databaseName, 3);
       let blocked = false;
       request.onupgradeneeded = event => {
+        // v3 uses the existing stores and prevents v2 clients from reopening them
+        // without understanding deleted built-ins and a removable lecture folder.
+        if (event.oldVersion >= 2) return;
         const db = request.result;
         if (!event.oldVersion) db.createObjectStore('photos', {keyPath: 'id', autoIncrement: true});
         const folders = db.createObjectStore('folders', {keyPath: 'id'});
@@ -69,32 +72,43 @@
     }
   }
 
+  function visiblePhotos(info, hasLectures) {
+    const defaultFolder = hasLectures ? 'lectures' : 'unfiled';
+    const byId = new Map(info.map(item => [item.id, item]));
+    const builtins = [];
+    (window.lectureImages || []).forEach((image, index) => {
+      const id = 'builtin:' + index;
+      const item = byId.get(id);
+      if (image && !item?.deleted) builtins.push({id, folderId: item?.folderId || defaultFolder});
+    });
+    return builtins.concat(info.filter(item => typeof item.id === 'number'));
+  }
+
   function snapshot(cards, storedFolders, info) {
     const folders = storedFolders.map(({id, name}) => ({id, name, count: 0}));
     const order = id => id === 'lectures' ? 0 : id === 'unfiled' ? 1 : 2;
     folders.sort((a, b) => order(a.id) - order(b.id) || a.name.localeCompare(b.name, 'ko'));
     const byFolder = new Map(folders.map(folder => [folder.id, folder]));
-    const byPhoto = new Map(info.map(item => [item.id, item]));
     const photos = [];
-    function append(folderId, item) {
-      const folder = byFolder.get(folderId);
-      photos.push({...item, folderId, folderName: folder.name});
+    for (const item of visiblePhotos(info, byFolder.has('lectures'))) {
+      const folder = byFolder.get(item.folderId);
+      if (typeof item.id === 'string') {
+        const builtinIndex = Number(item.id.slice('builtin:'.length));
+        const card = cards[builtinIndex];
+        if (!card) continue;
+        photos.push({...item, folderName: folder.name, builtinIndex, name: card[0],
+          description: card[1], type: 'image/jpeg', source: '기본 강의'});
+      } else {
+        photos.push({...item, folderName: folder.name, source: '추가한 사진'});
+      }
       folder.count++;
-    }
-    cards.forEach(([name, description], builtinIndex) => {
-      if (!window.lectureImages?.[builtinIndex]) return;
-      const id = 'builtin:' + builtinIndex;
-      append(byPhoto.get(id)?.folderId || 'lectures',
-        {id, builtinIndex, name, description, type: 'image/jpeg', source: '기본 강의'});
-    });
-    for (const item of info) {
-      if (typeof item.id === 'number') append(item.folderId, {...item, source: '추가한 사진'});
     }
     return {folders, photos};
   }
 
-  function fallback(cards) {
-    return snapshot(cards, defaultFolders, []);
+  function fallback() {
+    // Until the database is readable we cannot know which built-ins were removed.
+    return {folders: [{id: 'unfiled', name: '미분류', count: 0}], photos: []};
   }
 
   async function list(db, cards) {
@@ -103,18 +117,76 @@
     return snapshot(cards, folders, info);
   }
 
-  async function createFolder(db, value) {
+  function editableFolder(id) {
+    if (id === 'unfiled') throw new RangeError('미분류 폴더는 항상 보관함에 있어야 해요.');
+  }
+
+  function staleFolder() {
+    return new DOMException('폴더나 사진 목록이 바뀌었어요. 다시 확인한 뒤 시도해 주세요.', 'StaleFolderError');
+  }
+
+  async function verifyFolder(store, id, expectedName) {
+    const folder = await result(store.get(id));
+    if (!folder || (expectedName !== undefined && expectedName !== folder.name)) throw staleFolder();
+  }
+
+  async function writeName(db, id, value, create, expectedName) {
     const name = value.trim().normalize('NFC');
     if (!name || name.length > 80) throw new RangeError('폴더 이름은 1~80자로 입력해 주세요.');
-    const id = 'topic:' + crypto.getRandomValues(new Uint32Array(4)).join('-');
+    const folder = {id, name, nameKey: name.toLocaleLowerCase('ko')};
     try {
-      await transaction(db, ['folders'], 'readwrite', tx =>
-        result(tx.objectStore('folders').add({id, name, nameKey: name.toLocaleLowerCase('ko')})));
+      await transaction(db, ['folders'], 'readwrite', async tx => {
+        const store = tx.objectStore('folders');
+        if (!create) await verifyFolder(store, id, expectedName);
+        await result(create ? store.add(folder) : store.put(folder));
+      });
     } catch (error) {
       if (error.name === 'ConstraintError') throw new RangeError('이미 같은 이름의 폴더가 있어요.');
       throw error;
     }
-    return {id, name, count: 0};
+    return {id, name};
+  }
+
+  async function createFolder(db, value) {
+    const id = 'topic:' + crypto.getRandomValues(new Uint32Array(4)).join('-');
+    return {...await writeName(db, id, value, true), count: 0};
+  }
+
+  async function renameFolder(db, id, newName, expectedName) {
+    editableFolder(id);
+    return writeName(db, id, newName, false, expectedName);
+  }
+
+  async function deleteFolder(db, id, options = {}) {
+    editableFolder(id);
+    const {mode = 'move', targetFolderId = 'unfiled', expectedPhotoIds} = options;
+    if (mode !== 'move' && mode !== 'delete') throw new RangeError('사진을 어떻게 할지 선택해 주세요.');
+    if (mode === 'move' && id === targetFolderId) throw new RangeError('다른 폴더를 선택해 주세요.');
+    if (mode === 'delete' && !Array.isArray(expectedPhotoIds)) throw staleFolder();
+    return transaction(db, ['folders', 'photoMetadata', 'photos'], 'readwrite', async tx => {
+      const folders = tx.objectStore('folders');
+      const info = tx.objectStore('photoMetadata');
+      const originals = tx.objectStore('photos');
+      await verifyFolder(folders, id, options.expectedName);
+      if (mode === 'move') await verifyFolder(folders, targetFolderId, options.expectedTargetName);
+      const [allInfo, lectures] = await Promise.all([result(info.getAll()), result(folders.getKey('lectures'))]);
+      const members = visiblePhotos(allInfo, Boolean(lectures)).filter(item => item.folderId === id);
+      if (expectedPhotoIds !== undefined) {
+        const expected = new Set(expectedPhotoIds);
+        if (expected.size !== members.length || members.some(item => !expected.has(item.id))) throw staleFolder();
+      }
+      await Promise.all(members.map(async item => {
+        if (mode === 'move') {
+          await result(info.put({...item, folderId: targetFolderId}));
+        } else if (typeof item.id === 'string') {
+          await result(info.put({id: item.id, deleted: true}));
+        } else {
+          await Promise.all([result(originals.delete(item.id)), result(info.delete(item.id))]);
+        }
+      }));
+      await result(folders.delete(id));
+      return {count: members.length};
+    });
   }
 
   async function requireFolder(tx, id) {
@@ -153,6 +225,7 @@
       await requireFolder(tx, folderId);
       const info = tx.objectStore('photoMetadata');
       let photo = await result(info.get(id));
+      if (photo?.deleted) throw staleFolder();
       if (!photo) {
         const builtin = typeof id === 'string' && /^builtin:(0|[1-9]\d*)$/.test(id)
           && window.lectureImages?.[Number(id.slice('builtin:'.length))];
@@ -163,5 +236,6 @@
     });
   }
 
-  window.PhotoLibrary = Object.freeze({open, fallback, list, createFolder, addPhotos, getBlob, movePhoto});
+  window.PhotoLibrary = Object.freeze({open, fallback, list, createFolder, renameFolder, deleteFolder,
+    addPhotos, getBlob, movePhoto});
 })();
