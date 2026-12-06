@@ -412,24 +412,23 @@ h1,h2,h3,p{margin:0}button svg,[data-icon] svg{display:block;width:100%;height:1
 @media (max-width:450px){.ai-panel{padding:14px}.ai-actions button{min-height:42px}.ai-result{padding:12px}}
 
 #app-settings-open {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: auto;
-  padding: 7px 10px;
+  width: 44px;
+  height: 44px;
   border: 1px solid var(--line);
-  border-radius: 5px;
+  border-radius: 10px;
   color: var(--forest);
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
+  background: var(--sheet);
 }
 #app-settings-open:hover { background: #edf1e7; }
-#app-settings-open [data-icon] { width: 16px; height: 16px; }
+#app-settings-open [data-icon] { width: 22px; height: 22px; }
+.app-settings-tools { display: flex; align-items: center; gap: 14px; margin-left: auto; }
 #app-settings {
-  width: min(420px, calc(100% - 28px));
+  width: min(460px, calc(100% - 28px));
   max-height: 88vh;
   max-height: 88dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-top: 76px;
   margin: auto;
   padding: 0 24px;
   border: 1px solid var(--line);
@@ -440,21 +439,32 @@ h1,h2,h3,p{margin:0}button svg,[data-icon] svg{display:block;width:100%;height:1
 }
 #app-settings::backdrop { background: #26362a75; }
 .app-settings-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 19px 0 14px;
+  padding: 12px 0;
+  background: var(--sheet);
+  border-bottom: 1px solid var(--line);
 }
 .app-settings-head h2 {
   color: var(--forest);
   font: 700 25px/1.4 var(--serif);
   letter-spacing: -.06em;
 }
-.app-settings-section { padding: 17px 0 20px; border-top: 1px solid var(--line); }
+#app-settings-close { width: 44px; height: 44px; }
+.app-settings-section { padding: 17px 0 20px; }
+.app-settings-section + .app-settings-section { border-top: 1px solid var(--line); }
 .app-settings-section h3 { margin-bottom: 3px; font-size: 16px; }
 .app-settings-section p { color: var(--muted); font-size: 14px; }
-#app-install { margin-top: 10px; }
+.app-settings-section .quiet { min-height: 40px; padding: 6px 12px; gap: 6px; }
+#app-install, #app-file-download, #export-xlsx { margin-top: 10px; }
+#app-download { display: inline-flex; text-decoration: none; }
+#app-file-download p { margin-top: 5px; font-size: 12px; }
+#export-status:not(:empty) { margin-top: 6px; }
 #reminder-form { margin-top: 13px; }
 #reminder-form label { display: inline-block; margin-right: 9px; font-size: 14px; }
 #reminder-time {
@@ -466,22 +476,18 @@ h1,h2,h3,p{margin:0}button svg,[data-icon] svg{display:block;width:100%;height:1
 }
 #reminder-zone { margin-top: 5px; font-size: 12px; }
 .reminder-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 9px; }
-.reminder-actions .quiet { padding: 6px 12px; }
 #app-settings button:disabled { opacity: .5; }
 #reminder-status { color: var(--forest); }
 #reminder-status[data-error] { color: #903e30; }
-@media (max-width: 560px) {
-  #app-settings-open { grid-column: 2; grid-row: 1; }
-}
-.app-settings-tools { display: flex; align-items: center; gap: 12px; margin-left: auto; }
 @media (max-width: 720px) {
-  .top-inner.with-app-settings { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding-top: 8px; }
-  .with-app-settings nav {
+  .top-inner { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding-top: 8px; }
+  .top-inner nav {
     grid-column: 1/-1; grid-row: 2; display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px;
   }
-  .with-app-settings nav button { min-height: 44px; white-space: nowrap; }
+  .top-inner nav button { min-height: 44px; white-space: nowrap; }
   .app-settings-tools { grid-column: 2; grid-row: 1; gap: 8px; }
+  #app-settings { padding-inline: 18px; }
 }
 @media (max-width: 420px) {
   .top-inner .app-settings-tools .device { font-size: 0; gap: 0; }
@@ -500,8 +506,10 @@ h1,h2,h3,p{margin:0}button svg,[data-icon] svg{display:block;width:100%;height:1
         <button data-view="monthly">월간 회고</button>
         <button data-view="refs">강의 노트</button>
       </nav>
-      <span class="device"><span data-icon="lock"></span> 브라우저 보관</span>
-      <button type="button" id="app-settings-open" aria-haspopup="dialog" aria-controls="app-settings" hidden><span data-icon="clock"></span>앱 설치·알림</button>
+      <div class="app-settings-tools">
+        <span class="device"><span data-icon="lock"></span> 브라우저 보관</span>
+        <button type="button" class="icon-btn" id="app-settings-open" title="설정" aria-label="설정" aria-haspopup="dialog" aria-controls="app-settings" hidden><span data-icon="settings"></span></button>
+      </div>
     </div>
   </header>
   <main id="main" class="shell">
@@ -571,13 +579,17 @@ h1,h2,h3,p{margin:0}button svg,[data-icon] svg{display:block;width:100%;height:1
   <footer class="footer"><span class="footer-brand">하루결</span><span id="foot-state">기록은 이 브라우저에 자동 저장됩니다.</span></footer>
   <dialog id="app-settings" aria-labelledby="app-settings-title">
     <div class="app-settings-head">
-      <h2 id="app-settings-title">앱 설치와 알림</h2>
-      <button type="button" class="icon-btn" id="app-settings-close" aria-label="설정 닫기"><span data-icon="close"></span></button>
+      <h2 id="app-settings-title">설정</h2>
+      <button type="button" class="icon-btn" id="app-settings-close" aria-label="설정 닫기" autofocus><span data-icon="close"></span></button>
     </div>
     <section class="app-settings-section" aria-labelledby="app-install-title">
-      <h3 id="app-install-title">하루결 설치</h3>
+      <h3 id="app-install-title">앱 설치</h3>
       <p id="app-install-help"></p>
       <button type="button" id="app-install" class="quiet" hidden>하루결 설치하기</button>
+      <div id="app-file-download" hidden>
+        <a class="quiet" id="app-download" href="/index.html" download="하루결.html"><span data-icon="download"></span>다이어리 HTML 다운로드</a>
+        <p>HTML 파일에는 이 기기에 저장한 기록이 포함되지 않아요.</p>
+      </div>
     </section>
     <section class="app-settings-section" aria-labelledby="reminder-title" aria-describedby="reminder-help">
       <h3 id="reminder-title">매일 기록 알림</h3>
@@ -593,6 +605,12 @@ h1,h2,h3,p{margin:0}button svg,[data-icon] svg{display:block;width:100%;height:1
         </div>
       </form>
       <p id="reminder-status" role="status" aria-live="polite"></p>
+    </section>
+    <section class="app-settings-section" aria-labelledby="export-title">
+      <h3 id="export-title">기록 내보내기</h3>
+      <p>일간 기록, 시간별 활동, 주간·월간 회고 메모와 강의 사진 목록을 엑셀 파일로 저장해요.</p>
+      <button type="button" class="quiet" id="export-xlsx"><span data-icon="download"></span>엑셀 다운로드</button>
+      <p id="export-status" role="status" aria-live="polite"></p>
     </section>
   </dialog>
   <noscript>다이어리를 사용하려면 브라우저에서 자바스크립트를 켜 주세요.</noscript>
@@ -757,7 +775,7 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
     return result.sort();
   }
 
-  function summarize(days) {
+  function summarize(days, readEntry = get) {
     const result = {
       days: 0, breath: 0, brain: 0, body: 0, scenes: 0,
       stepsMean: null, sleepMean: null, stepsCount: 0, sleepCount: 0
@@ -765,7 +783,8 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
     let stepsTotal = 0;
     let sleepTotal = 0;
     for (const day of days) {
-      const entry = get(day);
+      const entry = readEntry(day);
+      if (!entry) continue;
       if (hasContent(entry)) result.days++;
       if (entry.breath.trim()) result.breath++;
       if (entry.brain.trim()) result.brain++;
@@ -785,12 +804,12 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
     return result;
   }
 
-  function summaryMonth(monthKey) {
-    return summarize(monthDays(monthKey));
+  function summaryMonth(monthKey, readEntry) {
+    return summarize(monthDays(monthKey), readEntry);
   }
 
-  function summaryWeek(date) {
-    return summarize(week(date));
+  function summaryWeek(date, readEntry) {
+    return summarize(week(date), readEntry);
   }
 
   globalThis.DiaryData = Object.freeze({
@@ -804,6 +823,8 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
 (() => {
   'use strict';
   const paths = {
+    settings: '<path d="m10 3-.6 2.3-1.6.9-2.2-.7-2 3.4 1.7 1.6v2.9l-1.7 1.5 2 3.4 2.2-.6 1.6.9.6 2.4h4l.6-2.4 1.6-.9 2.2.6 2-3.4-1.7-1.5v-2.9l1.7-1.6-2-3.4-2.2.7-1.6-.9L14 3Z"/><circle cx="12" cy="12" r="3"/>',
+    download: '<path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/>',
     lock: '<rect x="5.5" y="10.5" width="13" height="10" rx="2"/><path d="M8.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5M12 14.5v2.2"/>',
     pen: '<path d="m5 15-1 5 5-1L20 8l-4-4L5 15ZM13.5 6.5l4 4M5 15l4 4"/>',
     frame: '<rect x="3" y="4" width="18" height="15" rx="2"/><circle cx="8.5" cy="9" r="1.3"/><path d="m4 16 4-3.5 3 2.5 4.5-5 5.5 5.5"/>',
@@ -1191,6 +1212,24 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
     summary: key => window.DiaryData.summaryWeek(key)
   };
 
+  window.readReviewNotesForExport = () => {
+    const keys = new Set(unsavedNotes.keys());
+    for (let i = 0; i < localStorage.length; i++) keys.add(localStorage.key(i));
+    const sortedKeys = Array.from(keys).sort();
+    const notes = {week: [], month: []};
+    for (const period of [weekly, monthly]) {
+      const pattern = period === weekly ? /^\d{4}-\d{2}-\d{2}$/ : /^\d{4}-(?:0[1-9]|1[0-2])$/;
+      for (const key of sortedKeys) {
+        if (!key?.startsWith(period.notePrefix)) continue;
+        const date = key.slice(period.notePrefix.length);
+        if (!pattern.test(date)) continue;
+        const note = unsavedNotes.has(key) ? unsavedNotes.get(key) : localStorage.getItem(key);
+        if (note?.trim()) notes[period.name].push([date, note]);
+      }
+    }
+    return notes;
+  };
+
   function sleepDuration(meanHours) {
     const minutes = Math.round(meanHours * 60);
     const hours = Math.floor(minutes / 60);
@@ -1463,6 +1502,34 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
     });
   }
 
+  window.readLectureNotesForExport = async () => {
+    const photos = lectureCards.flatMap(([name, description], i) =>
+      window.lectureImages?.[i] ? [{source: '기본 강의', name, description, type: 'image/jpeg'}] : []);
+    let db;
+    try {
+      await current?.upload;
+      db = await openLibrary();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction('photos');
+        const request = tx.objectStore('photos').openCursor();
+        request.onsuccess = () => {
+          const cursor = request.result;
+          if (!cursor) return;
+          const {name, blob} = cursor.value;
+          photos.push({source: '추가한 사진', name, type: blob.type, size: blob.size});
+          cursor.continue();
+        };
+        tx.oncomplete = resolve;
+        tx.onabort = tx.onerror = () => reject(tx.error);
+      });
+      return {photos, complete: true};
+    } catch {
+      return {photos, complete: false};
+    } finally {
+      db?.close();
+    }
+  };
+
   function savePhotos(db, photos) {
     return new Promise((resolve, reject) => {
       const tx = db.transaction('photos', 'readwrite');
@@ -1589,7 +1656,7 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
       return;
     }
 
-    fileInput.addEventListener('change', async () => {
+    async function addSelectedPhotos() {
       const files = Array.from(fileInput.files);
       fileInput.value = '';
       if (!files.length) return;
@@ -1619,7 +1686,8 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
       } finally {
         if (session === current) add.disabled = false;
       }
-    }, events);
+    }
+    fileInput.addEventListener('change', () => { session.upload = addSelectedPhotos(); }, events);
   }
 
   window.renderReferences = renderReferences;
@@ -1868,6 +1936,14 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
     return false;
   }
 
+  window.readDailyDraftForExport = () => {
+    if (!dirty) return null;
+    if (daily.querySelector('input:invalid')) {
+      throw new RangeError('일간 기록에서 입력 오류를 고친 뒤 다시 내보내 주세요.');
+    }
+    return {date: selected, entry: readForm()};
+  };
+
   function loadDay(entry) {
     dirty = false;
     clearError();
@@ -1988,12 +2064,411 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
 <script>
 (() => {
   'use strict';
-  if (!['https:', 'http:'].includes(location.protocol)) return;
 
+  const declaration = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const spreadsheet = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  const officeRels = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const packageRels = 'http://schemas.openxmlformats.org/package/2006/relationships';
+  const contentTypes = 'http://schemas.openxmlformats.org/package/2006/content-types';
+  const partType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.';
+  const mimeType = partType + 'sheet';
+  const maxCellUnits = 32767;
+  const maxRows = 1048576;
+  const utf8 = new TextEncoder();
+
+  const styles = declaration + `<styleSheet xmlns="${spreadsheet}">
+    <numFmts count="1"><numFmt numFmtId="164" formatCode="yyyy-mm-dd"/></numFmts>
+    <fonts count="2">
+      <font><sz val="11"/><name val="맑은 고딕"/></font>
+      <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="맑은 고딕"/></font>
+    </fonts>
+    <fills count="3">
+      <fill><patternFill patternType="none"/></fill>
+      <fill><patternFill patternType="gray125"/></fill>
+      <fill><patternFill patternType="solid"><fgColor rgb="FF314D3E"/><bgColor indexed="64"/></patternFill></fill>
+    </fills>
+    <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
+    <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+    <cellXfs count="3">
+      <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
+      <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+      <xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top"/></xf>
+    </cellXfs>
+    <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+  </styleSheet>`;
+
+  function xmlText(value) {
+    // Excel treats literal _xHHHH_ as a character escape. Quote its underscore
+    // first and encode characters XML 1.0 cannot otherwise represent.
+    return value.replace(/_(?=x[0-9a-f]{4}_)/gi, '_x005F_')
+      .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ud800-\udfff\ufffe\uffff]/gu,
+        char => '_x' + char.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0') + '_')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/\r/g, '&#13;');
+  }
+
+  function columnName(index) {
+    let name = '';
+    for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) {
+      name = String.fromCharCode(65 + (n - 1) % 26) + name;
+    }
+    return name;
+  }
+
+  function inlineText(value) {
+    const segments = value.split(/(_)(?=x[0-9a-f]{4}_)/i).filter(Boolean);
+    const textNode = text => `<t xml:space="preserve">${xmlText(text)}</t>`;
+    if (segments.length === 1) return textNode(segments[0]);
+    // Keep a literal _xHHHH_ across separate text runs. Readers that do not
+    // decode Excel escapes will then display it exactly as Excel does.
+    return segments.map(text => `<r>${textNode(text)}</r>`).join('');
+  }
+
+  function cellXml(ref, value, header = false) {
+    if (value === null || value === undefined || value === '') return '';
+    if (value instanceof Date) {
+      if (!Number.isFinite(value.getTime())) throw new Error('엑셀에 쓸 날짜를 확인해 주세요.');
+      const isoDay = value.toISOString().slice(0, 10);
+      if (value.getUTCFullYear() >= 1900 && value.getUTCFullYear() <= 9999) {
+        const utcDay = Date.parse(isoDay + 'T00:00:00Z');
+        let serial = (utcDay - Date.UTC(1899, 11, 31)) / 86400000;
+        if (serial >= 60) serial += 1; // Excel's 1900 date system includes a fictitious February 29.
+        return `<c r="${ref}" s="2"><v>${serial}</v></c>`;
+      }
+      value = value.toISOString().split('T')[0];
+    }
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      return `<c r="${ref}"><v>${value}</v></c>`;
+    }
+    if (typeof value === 'boolean') return `<c r="${ref}" t="b"><v>${Number(value)}</v></c>`;
+    if (typeof value !== 'string') throw new Error('엑셀에 쓸 수 없는 값이 있어요.');
+    const style = header ? ' s="1"' : '';
+    return `<c r="${ref}"${style} t="inlineStr"><is>${inlineText(value)}</is></c>`;
+  }
+
+  function cellParts(value) {
+    if (typeof value !== 'string' || value.length <= maxCellUnits) return [value];
+    // Keep every character of long diary entries in continuation rows. Avoid
+    // splitting an emoji's surrogate pair at a cell boundary.
+    const parts = [];
+    for (let start = 0; start < value.length;) {
+      let end = Math.min(start + maxCellUnits, value.length);
+      const last = value.charCodeAt(end - 1);
+      if (end < value.length && last >= 0xd800 && last <= 0xdbff) end--;
+      parts.push(value.slice(start, end));
+      start = end;
+    }
+    return parts;
+  }
+
+  function worksheet({ columns, rows }) {
+    if (!columns.length || columns.length > 16384) throw new RangeError('엑셀 시트의 열 개수는 1~16,384개여야 해요.');
+    const letters = columns.map((_, i) => columnName(i));
+    const widths = [];
+    const headers = [];
+    columns.forEach(({ header, width = 18 }, i) => {
+      if (typeof header !== 'string' || header.length > maxCellUnits ||
+          !Number.isFinite(width) || width <= 0 || width > 255) {
+        throw new RangeError('엑셀 시트의 열 제목과 너비를 확인해 주세요.');
+      }
+      widths.push(`<col min="${i + 1}" max="${i + 1}" width="${width}" customWidth="1"/>`);
+      headers.push(cellXml(letters[i] + '1', header, true));
+    });
+    let n = 1;
+    const body = [`<row r="1" ht="25" customHeight="1">${headers.join('')}</row>`];
+    for (const row of rows) {
+      if (!Array.isArray(row) || row.length > columns.length) throw new RangeError('엑셀 행의 열 개수가 맞지 않아요.');
+      const parts = row.map(cellParts);
+      const lines = parts.reduce((most, cells) => Math.max(most, cells.length), 1);
+      for (let line = 0; line < lines; line++) {
+        if (++n > maxRows) throw new RangeError('엑셀 한 시트의 최대 행 수인 1,048,576행을 넘었어요.');
+        const cells = parts.map((group, i) => cellXml(letters[i] + n, group[line]));
+        body.push(`<row r="${n}">${cells.join('')}</row>`);
+      }
+    }
+    const extent = `A1:${letters[letters.length - 1]}${n}`;
+    return declaration + `<worksheet xmlns="${spreadsheet}">
+      <dimension ref="${extent}"/>
+      <sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
+      <sheetFormatPr defaultRowHeight="16"/><cols>${widths.join('')}</cols>
+      <sheetData>${body.join('')}</sheetData><autoFilter ref="${extent}"/>
+    </worksheet>`;
+  }
+
+  const crcTable = Uint32Array.from({ length: 256 }, (_, byte) => {
+    let crc = byte;
+    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+    return crc;
+  });
+
+  function crc32(bytes) {
+    let checksum = 0xffffffff;
+    for (const byte of bytes) checksum = crcTable[(checksum ^ byte) & 0xff] ^ (checksum >>> 8);
+    return (checksum ^ 0xffffffff) >>> 0;
+  }
+
+  // ZIP32 store method: no compression library, network access or asynchronous
+  // encoder. Local headers and central directory share the same CRC and sizes.
+  function zip(files) {
+    const contents = [];
+    const directory = [];
+    let offset = 0;
+    let directorySize = 0;
+    for (const [path, xml] of files) {
+      const name = utf8.encode(path);
+      const bytes = utf8.encode(xml);
+      const local = new Uint8Array(30);
+      const record = new DataView(local.buffer);
+      record.setUint32(0, 0x04034b50, true);
+      record.setUint16(4, 20, true); // ZIP version needed
+      record.setUint16(6, 0x0800, true); // UTF-8 filenames
+      record.setUint16(12, 33, true); // DOS date: 1980-01-01
+      record.setUint32(14, crc32(bytes), true);
+      record.setUint32(18, bytes.length, true);
+      record.setUint32(22, bytes.length, true);
+      record.setUint16(26, name.length, true);
+      contents.push(local, name, bytes);
+
+      const central = new Uint8Array(46);
+      const entry = new DataView(central.buffer);
+      entry.setUint32(0, 0x02014b50, true);
+      entry.setUint16(4, 20, true);
+      central.set(local.subarray(4), 6);
+      entry.setUint32(42, offset, true);
+      directory.push(central, name);
+      offset += local.length + name.length + bytes.length;
+      directorySize += central.length + name.length;
+    }
+    if (offset + directorySize >= 0xffffffff) throw new RangeError('4GB 이상의 엑셀 파일은 내보낼 수 없어요.');
+    const end = new Uint8Array(22);
+    const record = new DataView(end.buffer);
+    record.setUint32(0, 0x06054b50, true);
+    record.setUint16(8, files.length, true);
+    record.setUint16(10, files.length, true);
+    record.setUint32(12, directorySize, true);
+    record.setUint32(16, offset, true);
+    return new Blob([...contents, ...directory, end], { type: mimeType });
+  }
+
+  function toBlob(sheets) {
+    if (!Array.isArray(sheets) || !sheets.length || sheets.length + 5 >= 65535) {
+      throw new RangeError('엑셀로 만들 시트 수를 확인해 주세요.');
+    }
+    const files = [];
+    const names = new Set();
+    const sheetRefs = [];
+    const links = [];
+    const overrides = [];
+    sheets.forEach((sheet, i) => {
+      const id = i + 1;
+      const name = sheet.name;
+      if (typeof name !== 'string' || !name.trim() || name.length > 31 ||
+          /[\u0000-\u001f\\/:?*\[\]]|^'|'$/u.test(name) || names.has(name.toLowerCase())) {
+        throw new RangeError('엑셀 시트 이름을 확인해 주세요.');
+      }
+      names.add(name.toLowerCase());
+      const path = `worksheets/sheet${id}.xml`;
+      files.push(['xl/' + path, worksheet(sheet)]);
+      sheetRefs.push(`<sheet name="${xmlText(name)}" sheetId="${id}" r:id="rId${id}"/>`);
+      links.push(`<Relationship Id="rId${id}" Type="${officeRels}/worksheet" Target="${path}"/>`);
+      overrides.push(`<Override PartName="/xl/${path}" ContentType="${partType}worksheet+xml"/>`);
+    });
+    files.push(
+      ['xl/styles.xml', styles],
+      ['xl/workbook.xml', declaration + `<workbook xmlns="${spreadsheet}" xmlns:r="${officeRels}"><bookViews><workbookView/></bookViews><sheets>${sheetRefs.join('')}</sheets></workbook>`],
+      ['xl/_rels/workbook.xml.rels', declaration + `<Relationships xmlns="${packageRels}">${links.join('')}<Relationship Id="styles" Type="${officeRels}/styles" Target="styles.xml"/></Relationships>`],
+      ['_rels/.rels', declaration + `<Relationships xmlns="${packageRels}"><Relationship Id="workbook" Type="${officeRels}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+      ['[Content_Types].xml', declaration + `<Types xmlns="${contentTypes}">
+        <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+        <Default Extension="xml" ContentType="application/xml"/>
+        <Override PartName="/xl/workbook.xml" ContentType="${partType}sheet.main+xml"/>
+        <Override PartName="/xl/styles.xml" ContentType="${partType}styles+xml"/>${overrides.join('')}
+      </Types>`]
+    );
+    return zip(files);
+  }
+
+  function download(sheets, filename) {
+    const url = URL.createObjectURL(toBlob(sheets));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.hidden = true;
+    document.body.append(link);
+    try {
+      link.click();
+    } finally {
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }
+  }
+
+  globalThis.DiaryWorkbook = Object.freeze({ download, toBlob });
+})();
+
+</script>
+<script>
+(() => {
+  'use strict';
+
+  const data = window.DiaryData;
+  const exportButton = document.getElementById('export-xlsx');
+  const status = document.getElementById('export-status');
+
+  function sheet(name, headers, rows) {
+    return {name, columns: headers.map(([header, width]) => ({header, width})), rows};
+  }
+
+  function excelDate(day) {
+    // Excel's 1900 date system cannot display older dates as calendar dates.
+    return day < '1900-01-01' ? day : new Date(day + 'T00:00:00Z');
+  }
+
+  function snapshotEntries() {
+    const draft = window.readDailyDraftForExport();
+    const entries = new Map(data.dates().map(day => [day, data.get(day)]));
+    if (draft) {
+      if (data.hasContent(draft.entry)) entries.set(draft.date, draft.entry);
+      else entries.delete(draft.date);
+    }
+    return entries;
+  }
+
+  function dailySheets(entries, days) {
+    const records = [];
+    const activities = [];
+    for (const day of days) {
+      const date = excelDate(day);
+      const entry = entries.get(day);
+      records.push([date, entry.scene, entry.why, entry.breath, entry.brain, entry.body,
+        entry.sleep === '' ? null : Number(entry.sleep),
+        entry.steps === '' ? null : Number(entry.steps),
+        entry.work, entry.discovery, entry.question, entry.experiment]);
+      const events = entry.events.filter(event => event.time || event.text.trim());
+      events.forEach((event, index) => activities.push([date, index + 1, event.time, event.text]));
+    }
+    return [
+      sheet('일간 기록', [
+        ['날짜', 14], ['오늘의 한 장면', 42], ['이 장면을 남기고 싶은 이유', 36],
+        ['나를 돌본 시간', 30], ['배우고 생각한 시간', 30], ['오늘 몸의 상태', 28],
+        ['수면 시간', 13], ['걸음 수', 13], ['오늘의 업무', 34], ['오늘의 발견', 36],
+        ['내일의 질문', 36], ['내일 해 볼 작은 실험', 36]
+      ], records),
+      sheet('시간 기록', [['날짜', 14], ['순서', 9], ['시간', 11], ['활동', 54]], activities)
+    ];
+  }
+
+  function reviewSheets(entries, days) {
+    const notes = window.readReviewNotesForExport();
+    const weeks = new Map(notes.week);
+    const months = new Map(notes.month);
+    for (const day of days) {
+      const week = data.week(day)[0];
+      const month = day.slice(0, 7);
+      if (!weeks.has(week)) weeks.set(week, '');
+      if (!months.has(month)) months.set(month, '');
+    }
+
+    const columns = [
+      ['기록한 날', 13], ['돌봄을 기록한 날', 19], ['배움을 기록한 날', 19],
+      ['몸을 기록한 날', 18], ['장면을 기록한 날', 19], ['평균 수면 시간', 17],
+      ['수면 입력일', 14], ['평균 걸음 수', 16], ['걸음 입력일', 14]
+    ];
+    const readEntry = day => entries.get(day);
+    const metrics = summary => [
+      summary.days, summary.breath, summary.brain, summary.body, summary.scenes,
+      summary.sleepMean, summary.sleepCount, summary.stepsMean, summary.stepsCount
+    ];
+    const weekRows = Array.from(weeks.keys()).sort().map(start => [
+      excelDate(start), excelDate(data.shift(start, 6)), weeks.get(start),
+      ...metrics(data.summaryWeek(start, readEntry))
+    ]);
+    const monthRows = Array.from(months.keys()).sort().map(month => [
+      month, months.get(month), ...metrics(data.summaryMonth(month, readEntry))
+    ]);
+    return [
+      sheet('주간 회고', [
+        ['시작일', 14], ['종료일', 14], ['다음 주에 해 볼 한 가지', 48], ...columns
+      ], weekRows),
+      sheet('월간 회고', [['월', 13], ['다음 달에 해 볼 한 가지', 48], ...columns], monthRows)
+    ];
+  }
+
+  exportButton.addEventListener('click', async () => {
+    if (exportButton.disabled) return;
+    exportButton.disabled = true;
+    status.textContent = '기록을 모아 엑셀 파일을 만들고 있어요.';
+    try {
+      const entries = snapshotEntries();
+      const days = Array.from(entries.keys()).sort();
+      const sheets = [...dailySheets(entries, days), ...reviewSheets(entries, days)];
+      const {photos, complete} = await window.readLectureNotesForExport();
+      sheets.push(sheet('강의 노트', [
+        ['구분', 15], ['제목 또는 파일명', 40], ['설명', 64], ['파일 형식', 18], ['파일 크기(바이트)', 21]
+      ], photos.map(photo => [photo.source, photo.name, photo.description, photo.type, photo.size])));
+      await window.DiaryWorkbook.download(sheets, '하루결-' + data.today() + '.xlsx');
+      status.textContent = complete ? '엑셀 파일 다운로드를 시작했어요.' :
+        '엑셀 파일 다운로드를 시작했어요. 사진 보관함을 읽지 못해 추가한 사진 목록이 빠졌을 수 있어요.';
+    } catch (error) {
+      status.textContent = error instanceof RangeError ? error.message :
+        '엑셀 파일을 만들 수 없어요. 브라우저가 기록 저장소를 사용할 수 있는지 확인한 뒤 다시 시도해 주세요.';
+    } finally {
+      exportButton.disabled = false;
+    }
+  });
+})();
+
+</script>
+<script>
+(() => {
+  'use strict';
   const byId = id => document.getElementById(id);
   const dialog = byId('app-settings');
   if (typeof dialog.showModal !== 'function') return;
   const openButton = byId('app-settings-open');
+  const isWebPage = ['https:', 'http:'].includes(location.protocol);
+  function openSettings() {
+    if (dialog.open) return;
+    dialog.showModal();
+    if (isWebPage) {
+      installOptions();
+      refresh();
+    }
+  }
+  function followRoute() {
+    if (location.hash === '#settings') openSettings();
+    else if (dialog.open) dialog.close();
+  }
+  openButton.hidden = false;
+  openButton.addEventListener('click', () => {
+    if (isWebPage && location.hash !== '#settings') {
+      try { history.pushState({...history.state, harugyeolSettings: true}, '', '#settings'); }
+      catch { /* Some embedded viewers restrict history. The dialog still works. */ }
+    }
+    openSettings();
+  });
+  byId('app-settings-close').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => {
+    if (dialog.open || location.hash !== '#settings') return;
+    if (history.state?.harugyeolSettings) history.back();
+    else {
+      const url = new URL(location.href);
+      url.hash = '';
+      try { history.replaceState(history.state, '', url); }
+      catch { /* A file viewer can retain the original link after closing. */ }
+    }
+  });
+  window.addEventListener('hashchange', followRoute);
+  queueMicrotask(followRoute);
+
+  if (!isWebPage) {
+    byId('app-install-help').textContent = '앱을 설치하려면 브라우저에서 하루결 웹사이트를 열어 주세요.';
+    byId('reminder-help').hidden = true;
+    byId('reminder-form').hidden = true;
+    byId('reminder-status').textContent = '기록 알림은 하루결 웹사이트나 설치한 앱에서 설정할 수 있어요.';
+    return;
+  }
+  byId('app-file-download').hidden = false;
   const install = byId('app-install');
   const time = byId('reminder-time');
   const save = byId('reminder-save');
@@ -2015,13 +2490,6 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
   let ready = false;
   let busy = false;
   let generation = 0;
-
-  const tools = document.createElement('div');
-  tools.className = 'app-settings-tools';
-  openButton.parentElement.classList.add('with-app-settings');
-  openButton.before(tools);
-  tools.append(document.querySelector('.device'), openButton);
-  openButton.hidden = false;
 
   function installed() {
     return standalone.matches || navigator.standalone === true;
@@ -2279,12 +2747,6 @@ window.lectureImages = ["data:image/jpeg;base64,/9j/4XogRXhpZgAASUkqAAgAAAANAAAB
     } finally { busy = false; controls(); }
   });
 
-  openButton.addEventListener('click', () => {
-    dialog.showModal();
-    installOptions();
-    refresh();
-  });
-  byId('app-settings-close').addEventListener('click', () => dialog.close());
   retry.addEventListener('click', refresh);
   window.addEventListener('online', () => { if (dialog.open) refresh(); });
   window.addEventListener('offline', () => {

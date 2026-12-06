@@ -25,7 +25,10 @@ def build():
     topics = ("3b", "reflection", "patterns", "lab", "questions", "evidence", "daily-ai", "longterm")
     photos = [jpeg_url(f"lecture-{topic}.jpg") for topic in topics]
     scripts = ["window.lectureImages = " + json.dumps(photos) + ";"]
-    scripts.extend(read(name) for name in ("diary-data.js", "icons.js", "reflection-prompt.js", "weekly.js", "references.js", "diary.js", "app-settings.js"))
+    scripts.extend(read(name) for name in (
+        "diary-data.js", "icons.js", "reflection-prompt.js", "weekly.js", "references.js",
+        "diary.js", "diary-workbook.js", "diary-export.js", "app-settings.js",
+    ))
     html = read("diary.template.html").replace("/* DIARY_STYLES */", "\n".join(styles))
     html = html.replace("<!-- DIARY_SCRIPTS -->", "\n".join("<script>\n" + js + "\n</script>" for js in scripts))
     OUTPUT.write_text(html, encoding="utf-8")

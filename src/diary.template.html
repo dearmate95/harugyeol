@@ -35,8 +35,10 @@
         <button data-view="monthly">월간 회고</button>
         <button data-view="refs">강의 노트</button>
       </nav>
-      <span class="device"><span data-icon="lock"></span> 브라우저 보관</span>
-      <button type="button" id="app-settings-open" aria-haspopup="dialog" aria-controls="app-settings" hidden><span data-icon="clock"></span>앱 설치·알림</button>
+      <div class="app-settings-tools">
+        <span class="device"><span data-icon="lock"></span> 브라우저 보관</span>
+        <button type="button" class="icon-btn" id="app-settings-open" title="설정" aria-label="설정" aria-haspopup="dialog" aria-controls="app-settings" hidden><span data-icon="settings"></span></button>
+      </div>
     </div>
   </header>
   <main id="main" class="shell">
@@ -106,13 +108,17 @@
   <footer class="footer"><span class="footer-brand">하루결</span><span id="foot-state">기록은 이 브라우저에 자동 저장됩니다.</span></footer>
   <dialog id="app-settings" aria-labelledby="app-settings-title">
     <div class="app-settings-head">
-      <h2 id="app-settings-title">앱 설치와 알림</h2>
-      <button type="button" class="icon-btn" id="app-settings-close" aria-label="설정 닫기"><span data-icon="close"></span></button>
+      <h2 id="app-settings-title">설정</h2>
+      <button type="button" class="icon-btn" id="app-settings-close" aria-label="설정 닫기" autofocus><span data-icon="close"></span></button>
     </div>
     <section class="app-settings-section" aria-labelledby="app-install-title">
-      <h3 id="app-install-title">하루결 설치</h3>
+      <h3 id="app-install-title">앱 설치</h3>
       <p id="app-install-help"></p>
       <button type="button" id="app-install" class="quiet" hidden>하루결 설치하기</button>
+      <div id="app-file-download" hidden>
+        <a class="quiet" id="app-download" href="/index.html" download="하루결.html"><span data-icon="download"></span>다이어리 HTML 다운로드</a>
+        <p>HTML 파일에는 이 기기에 저장한 기록이 포함되지 않아요.</p>
+      </div>
     </section>
     <section class="app-settings-section" aria-labelledby="reminder-title" aria-describedby="reminder-help">
       <h3 id="reminder-title">매일 기록 알림</h3>
@@ -128,6 +134,12 @@
         </div>
       </form>
       <p id="reminder-status" role="status" aria-live="polite"></p>
+    </section>
+    <section class="app-settings-section" aria-labelledby="export-title">
+      <h3 id="export-title">기록 내보내기</h3>
+      <p>일간 기록, 시간별 활동, 주간·월간 회고 메모와 강의 사진 목록을 엑셀 파일로 저장해요.</p>
+      <button type="button" class="quiet" id="export-xlsx"><span data-icon="download"></span>엑셀 다운로드</button>
+      <p id="export-status" role="status" aria-live="polite"></p>
     </section>
   </dialog>
   <noscript>다이어리를 사용하려면 브라우저에서 자바스크립트를 켜 주세요.</noscript>

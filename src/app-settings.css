@@ -1,22 +1,21 @@
 #app-settings-open {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: auto;
-  padding: 7px 10px;
+  width: 44px;
+  height: 44px;
   border: 1px solid var(--line);
-  border-radius: 5px;
+  border-radius: 10px;
   color: var(--forest);
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
+  background: var(--sheet);
 }
 #app-settings-open:hover { background: #edf1e7; }
-#app-settings-open [data-icon] { width: 16px; height: 16px; }
+#app-settings-open [data-icon] { width: 22px; height: 22px; }
+.app-settings-tools { display: flex; align-items: center; gap: 14px; margin-left: auto; }
 #app-settings {
-  width: min(420px, calc(100% - 28px));
+  width: min(460px, calc(100% - 28px));
   max-height: 88vh;
   max-height: 88dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-top: 76px;
   margin: auto;
   padding: 0 24px;
   border: 1px solid var(--line);
@@ -27,21 +26,32 @@
 }
 #app-settings::backdrop { background: #26362a75; }
 .app-settings-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 19px 0 14px;
+  padding: 12px 0;
+  background: var(--sheet);
+  border-bottom: 1px solid var(--line);
 }
 .app-settings-head h2 {
   color: var(--forest);
   font: 700 25px/1.4 var(--serif);
   letter-spacing: -.06em;
 }
-.app-settings-section { padding: 17px 0 20px; border-top: 1px solid var(--line); }
+#app-settings-close { width: 44px; height: 44px; }
+.app-settings-section { padding: 17px 0 20px; }
+.app-settings-section + .app-settings-section { border-top: 1px solid var(--line); }
 .app-settings-section h3 { margin-bottom: 3px; font-size: 16px; }
 .app-settings-section p { color: var(--muted); font-size: 14px; }
-#app-install { margin-top: 10px; }
+.app-settings-section .quiet { min-height: 40px; padding: 6px 12px; gap: 6px; }
+#app-install, #app-file-download, #export-xlsx { margin-top: 10px; }
+#app-download { display: inline-flex; text-decoration: none; }
+#app-file-download p { margin-top: 5px; font-size: 12px; }
+#export-status:not(:empty) { margin-top: 6px; }
 #reminder-form { margin-top: 13px; }
 #reminder-form label { display: inline-block; margin-right: 9px; font-size: 14px; }
 #reminder-time {
@@ -53,22 +63,18 @@
 }
 #reminder-zone { margin-top: 5px; font-size: 12px; }
 .reminder-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 9px; }
-.reminder-actions .quiet { padding: 6px 12px; }
 #app-settings button:disabled { opacity: .5; }
 #reminder-status { color: var(--forest); }
 #reminder-status[data-error] { color: #903e30; }
-@media (max-width: 560px) {
-  #app-settings-open { grid-column: 2; grid-row: 1; }
-}
-.app-settings-tools { display: flex; align-items: center; gap: 12px; margin-left: auto; }
 @media (max-width: 720px) {
-  .top-inner.with-app-settings { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding-top: 8px; }
-  .with-app-settings nav {
+  .top-inner { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding-top: 8px; }
+  .top-inner nav {
     grid-column: 1/-1; grid-row: 2; display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px;
   }
-  .with-app-settings nav button { min-height: 44px; white-space: nowrap; }
+  .top-inner nav button { min-height: 44px; white-space: nowrap; }
   .app-settings-tools { grid-column: 2; grid-row: 1; gap: 8px; }
+  #app-settings { padding-inline: 18px; }
 }
 @media (max-width: 420px) {
   .top-inner .app-settings-tools .device { font-size: 0; gap: 0; }

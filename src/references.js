@@ -49,6 +49,34 @@
     });
   }
 
+  window.readLectureNotesForExport = async () => {
+    const photos = lectureCards.flatMap(([name, description], i) =>
+      window.lectureImages?.[i] ? [{source: '기본 강의', name, description, type: 'image/jpeg'}] : []);
+    let db;
+    try {
+      await current?.upload;
+      db = await openLibrary();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction('photos');
+        const request = tx.objectStore('photos').openCursor();
+        request.onsuccess = () => {
+          const cursor = request.result;
+          if (!cursor) return;
+          const {name, blob} = cursor.value;
+          photos.push({source: '추가한 사진', name, type: blob.type, size: blob.size});
+          cursor.continue();
+        };
+        tx.oncomplete = resolve;
+        tx.onabort = tx.onerror = () => reject(tx.error);
+      });
+      return {photos, complete: true};
+    } catch {
+      return {photos, complete: false};
+    } finally {
+      db?.close();
+    }
+  };
+
   function savePhotos(db, photos) {
     return new Promise((resolve, reject) => {
       const tx = db.transaction('photos', 'readwrite');
@@ -175,7 +203,7 @@
       return;
     }
 
-    fileInput.addEventListener('change', async () => {
+    async function addSelectedPhotos() {
       const files = Array.from(fileInput.files);
       fileInput.value = '';
       if (!files.length) return;
@@ -205,7 +233,8 @@
       } finally {
         if (session === current) add.disabled = false;
       }
-    }, events);
+    }
+    fileInput.addEventListener('change', () => { session.upload = addSelectedPhotos(); }, events);
   }
 
   window.renderReferences = renderReferences;

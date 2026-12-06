@@ -238,6 +238,14 @@
     return false;
   }
 
+  window.readDailyDraftForExport = () => {
+    if (!dirty) return null;
+    if (daily.querySelector('input:invalid')) {
+      throw new RangeError('일간 기록에서 입력 오류를 고친 뒤 다시 내보내 주세요.');
+    }
+    return {date: selected, entry: readForm()};
+  };
+
   function loadDay(entry) {
     dirty = false;
     clearError();

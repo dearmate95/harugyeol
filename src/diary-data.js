@@ -155,7 +155,7 @@
     return result.sort();
   }
 
-  function summarize(days) {
+  function summarize(days, readEntry = get) {
     const result = {
       days: 0, breath: 0, brain: 0, body: 0, scenes: 0,
       stepsMean: null, sleepMean: null, stepsCount: 0, sleepCount: 0
@@ -163,7 +163,8 @@
     let stepsTotal = 0;
     let sleepTotal = 0;
     for (const day of days) {
-      const entry = get(day);
+      const entry = readEntry(day);
+      if (!entry) continue;
       if (hasContent(entry)) result.days++;
       if (entry.breath.trim()) result.breath++;
       if (entry.brain.trim()) result.brain++;
@@ -183,12 +184,12 @@
     return result;
   }
 
-  function summaryMonth(monthKey) {
-    return summarize(monthDays(monthKey));
+  function summaryMonth(monthKey, readEntry) {
+    return summarize(monthDays(monthKey), readEntry);
   }
 
-  function summaryWeek(date) {
-    return summarize(week(date));
+  function summaryWeek(date, readEntry) {
+    return summarize(week(date), readEntry);
   }
 
   globalThis.DiaryData = Object.freeze({

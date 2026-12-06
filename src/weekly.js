@@ -66,6 +66,24 @@
     summary: key => window.DiaryData.summaryWeek(key)
   };
 
+  window.readReviewNotesForExport = () => {
+    const keys = new Set(unsavedNotes.keys());
+    for (let i = 0; i < localStorage.length; i++) keys.add(localStorage.key(i));
+    const sortedKeys = Array.from(keys).sort();
+    const notes = {week: [], month: []};
+    for (const period of [weekly, monthly]) {
+      const pattern = period === weekly ? /^\d{4}-\d{2}-\d{2}$/ : /^\d{4}-(?:0[1-9]|1[0-2])$/;
+      for (const key of sortedKeys) {
+        if (!key?.startsWith(period.notePrefix)) continue;
+        const date = key.slice(period.notePrefix.length);
+        if (!pattern.test(date)) continue;
+        const note = unsavedNotes.has(key) ? unsavedNotes.get(key) : localStorage.getItem(key);
+        if (note?.trim()) notes[period.name].push([date, note]);
+      }
+    }
+    return notes;
+  };
+
   function sleepDuration(meanHours) {
     const minutes = Math.round(meanHours * 60);
     const hours = Math.floor(minutes / 60);

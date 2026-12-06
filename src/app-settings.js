@@ -1,11 +1,52 @@
 (() => {
   'use strict';
-  if (!['https:', 'http:'].includes(location.protocol)) return;
-
   const byId = id => document.getElementById(id);
   const dialog = byId('app-settings');
   if (typeof dialog.showModal !== 'function') return;
   const openButton = byId('app-settings-open');
+  const isWebPage = ['https:', 'http:'].includes(location.protocol);
+  function openSettings() {
+    if (dialog.open) return;
+    dialog.showModal();
+    if (isWebPage) {
+      installOptions();
+      refresh();
+    }
+  }
+  function followRoute() {
+    if (location.hash === '#settings') openSettings();
+    else if (dialog.open) dialog.close();
+  }
+  openButton.hidden = false;
+  openButton.addEventListener('click', () => {
+    if (isWebPage && location.hash !== '#settings') {
+      try { history.pushState({...history.state, harugyeolSettings: true}, '', '#settings'); }
+      catch { /* Some embedded viewers restrict history. The dialog still works. */ }
+    }
+    openSettings();
+  });
+  byId('app-settings-close').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => {
+    if (dialog.open || location.hash !== '#settings') return;
+    if (history.state?.harugyeolSettings) history.back();
+    else {
+      const url = new URL(location.href);
+      url.hash = '';
+      try { history.replaceState(history.state, '', url); }
+      catch { /* A file viewer can retain the original link after closing. */ }
+    }
+  });
+  window.addEventListener('hashchange', followRoute);
+  queueMicrotask(followRoute);
+
+  if (!isWebPage) {
+    byId('app-install-help').textContent = '앱을 설치하려면 브라우저에서 하루결 웹사이트를 열어 주세요.';
+    byId('reminder-help').hidden = true;
+    byId('reminder-form').hidden = true;
+    byId('reminder-status').textContent = '기록 알림은 하루결 웹사이트나 설치한 앱에서 설정할 수 있어요.';
+    return;
+  }
+  byId('app-file-download').hidden = false;
   const install = byId('app-install');
   const time = byId('reminder-time');
   const save = byId('reminder-save');
@@ -27,13 +68,6 @@
   let ready = false;
   let busy = false;
   let generation = 0;
-
-  const tools = document.createElement('div');
-  tools.className = 'app-settings-tools';
-  openButton.parentElement.classList.add('with-app-settings');
-  openButton.before(tools);
-  tools.append(document.querySelector('.device'), openButton);
-  openButton.hidden = false;
 
   function installed() {
     return standalone.matches || navigator.standalone === true;
@@ -291,12 +325,6 @@
     } finally { busy = false; controls(); }
   });
 
-  openButton.addEventListener('click', () => {
-    dialog.showModal();
-    installOptions();
-    refresh();
-  });
-  byId('app-settings-close').addEventListener('click', () => dialog.close());
   retry.addEventListener('click', refresh);
   window.addEventListener('online', () => { if (dialog.open) refresh(); });
   window.addEventListener('offline', () => {
