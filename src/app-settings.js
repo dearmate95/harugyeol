@@ -61,9 +61,7 @@
   const siteHelp = byId('reminder-site-help');
   const isAndroid = /Android|SamsungBrowser\//i.test(navigator.userAgent);
   const browserName = /SamsungBrowser\//i.test(navigator.userAgent) ? '삼성 인터넷' : '브라우저';
-  byId('reminder-site-instructions').textContent = '작은 동영상 창이 떠 있으면 잠시 닫아 주세요. 권한 창이 안 뜨면 ' +
-    browserName + '의 일반 탭에서 ' + location.hostname + '의 사이트 알림을 허용한 뒤 하루결로 돌아오세요.';
-  const standalone = matchMedia('(display-mode: standalone)');
+  const standalone = matchMedia('(display-mode: standalone), (display-mode: minimal-ui)');
   const isIOS = /iP(ad|hone|od)/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const storageKey = 'harugyeol.reminder.device.v1';
@@ -78,7 +76,8 @@
   let ready = false;
   let busy = false;
   let generation = 0;
-  let checkPendingPermission = null;
+  let pendingRetry = null;
+  let separateAppPrompt = false;
 
   function installed() {
     return standalone.matches || navigator.standalone === true;
@@ -86,7 +85,13 @@
 
   function installOptions() {
     const prompt = window.harugyeolInstallPrompt;
-    const done = installed() || installedHere;
+    const appWindow = installed();
+    const done = appWindow || installedHere;
+    byId('reminder-site-link').hidden = appWindow;
+    byId('reminder-site-instructions').textContent = appWindow
+      ? '작은 동영상 창이 권한 창을 가리면 잠시 닫아 주세요.'
+      : '작은 동영상 창이 떠 있으면 잠시 닫아 주세요. 권한 창이 안 뜨면 ' +
+        browserName + '의 일반 탭에서 ' + location.hostname + '의 사이트 알림을 허용한 뒤 하루결로 돌아오세요.';
     install.hidden = done || !prompt;
     let help;
     if (done) help = '하루결이 앱으로 설치되어 있어요.';
@@ -119,8 +124,10 @@
   function supportMessage() {
     if (!window.isSecureContext) return '알림을 사용하려면 하루결을 HTTPS 주소로 열어 주세요.';
     if (isIOS && !installed()) return 'iPhone·iPad는 홈 화면에 추가한 하루결에서 알림을 켤 수 있어요.';
-    if (!('serviceWorker' in navigator && 'PushManager' in window) || typeof window.Notification?.requestPermission !== 'function')
+    if (!('serviceWorker' in navigator && 'PushManager' in window) || typeof window.Notification?.requestPermission !== 'function') {
+      if (installed()) return '이 기기에서 실행 중인 하루결은 푸시 알림을 지원하지 않아요.';
       return '이 브라우저는 웹 푸시 알림을 지원하지 않아요. 기기의 기본 브라우저에서 하루결을 열어 주세요.';
+    }
     if (!currentZone()) return '기기의 시간대를 확인한 뒤 다시 열어 주세요.';
     return '';
   }
@@ -132,7 +139,11 @@
   function withTimeout(operation, milliseconds, message) {
     let timer;
     const timeout = new Promise((_, reject) => {
-      timer = setTimeout(() => reject(new Error(message)), milliseconds);
+      timer = setTimeout(() => {
+        const error = new Error(message);
+        error.name = 'TimeoutError';
+        reject(error);
+      }, milliseconds);
     });
     return Promise.race([operation, timeout]).finally(() => clearTimeout(timer));
   }
@@ -207,18 +218,25 @@
   }
 
   function blockedMessage() {
+    if (isAndroid && installed())
+      return '하루결 앱의 푸시 권한이 차단되어 있어요. 휴대폰 설정 → 애플리케이션 → 하루결 → 알림이 허용되어 있다면 이 화면에서 ‘다시 확인’을 눌러 주세요.';
     return isIOS
       ? '알림이 차단되어 있어요. 기기 설정 → 알림 → 하루결에서 알림을 허용한 뒤 ‘다시 확인’을 눌러 주세요.'
       : '알림이 차단되어 있어요. ' + browserName + '의 사이트 설정에서 하루결 알림을 허용한 뒤 ‘다시 확인’을 눌러 주세요.';
   }
 
-  async function requestSitePermission() {
-    siteHelp.hidden = !isAndroid;
-    tell('브라우저에서 하루결 알림을 허용해 주세요. 이미 허용했다면 ‘권한 다시 확인’을 눌러 주세요.');
-    retry.textContent = '권한 다시 확인';
-    retry.hidden = false;
+  function setPendingRetry(label, action) {
+    pendingRetry = action;
+    retry.textContent = label;
+    retry.hidden = !action;
     retry.disabled = false;
+  }
 
+  async function requestSitePermission() {
+    const appWindow = installed();
+    siteHelp.hidden = !isAndroid;
+    tell(appWindow ? '하루결의 알림 권한 창에서 ‘허용’을 눌러 주세요. 이미 허용했다면 ‘권한 다시 확인’을 눌러 주세요.'
+      : '브라우저에서 하루결 알림을 허용해 주세요. 이미 허용했다면 ‘권한 다시 확인’을 눌러 주세요.');
     let finish;
     const decision = new Promise((resolve, reject) => {
       finish = resolve;
@@ -238,7 +256,7 @@
       if (permission === 'granted' || permission === 'denied') finish(permission);
     };
     const onClose = () => finish('closed');
-    checkPendingPermission = async () => {
+    setPendingRetry('권한 다시 확인', async () => {
       let permission = Notification.permission;
       if (permission === 'default' && typeof worker.pushManager.permissionState === 'function') {
         retry.disabled = true;
@@ -250,21 +268,50 @@
         } catch { permission = Notification.permission; }
       }
       finish(permission === 'default' ? 'unconfirmed' : permission);
-    };
+    });
     // An installed browser app can update the site permission without settling the original prompt.
     const timer = setInterval(readPermission, 1000);
     document.addEventListener('visibilitychange', readPermission);
     dialog.addEventListener('close', onClose);
     try {
       return await withTimeout(decision, 60000,
-        '사이트 알림 권한을 확인하지 못했어요. 브라우저에서 허용한 뒤 ‘다시 확인’을 눌러 주세요.');
+        appWindow ? '하루결의 알림 권한 응답이 없어요. 이 화면에서 ‘다시 확인’을 눌러 주세요.'
+          : '사이트 알림 권한을 확인하지 못했어요. 브라우저에서 허용한 뒤 ‘다시 확인’을 눌러 주세요.');
     } finally {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', readPermission);
       dialog.removeEventListener('close', onClose);
-      checkPendingPermission = null;
-      retry.textContent = '다시 확인';
-      retry.hidden = true;
+      setPendingRetry('다시 확인', null);
+    }
+  }
+
+  function offerAppPermission() {
+    separateAppPrompt = true;
+    if (Notification.permission === 'denied') {
+      tell(blockedMessage());
+      retry.hidden = false;
+    } else if (Notification.permission === 'granted') {
+      tell('알림 권한이 허용되어 있어요. 버튼을 다시 눌러 기기를 연결해 주세요.');
+    } else {
+      tell('‘앱 알림 권한 요청’을 눌러 주세요. 권한이 허용되면 선택한 시각으로 예약해요.');
+    }
+  }
+
+  async function subscribeFromSettings(promptInApp) {
+    let onClose;
+    const interrupted = new Promise(resolve => {
+      onClose = () => resolve(null);
+      dialog.addEventListener('close', onClose);
+      if (promptInApp) setPendingRetry('권한 창이 안 떠요', () => resolve('request-permission'));
+    });
+    try {
+      // Call subscribe before yielding so the platform can prompt inside the app on this tap.
+      const registration = worker.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: publicKey});
+      return await withTimeout(Promise.race([registration, interrupted]), 45000,
+        '기기의 푸시 서비스가 응답하지 않았어요. 네트워크를 확인하고 ‘다시 확인’을 눌러 주세요.');
+    } finally {
+      dialog.removeEventListener('close', onClose);
+      if (promptInApp) setPendingRetry('다시 확인', null);
     }
   }
 
@@ -281,6 +328,8 @@
     time.disabled = busy || !possible;
     save.disabled = busy || !possible;
     save.textContent = reminder && subscription ? '시간 저장' : '알림 켜기';
+    if (separateAppPrompt && installed() && window.Notification?.permission === 'default')
+      save.textContent = '앱 알림 권한 요청';
     off.hidden = !reminder && !subscription;
     off.disabled = busy || !ready || !navigator.onLine;
     retry.disabled = busy;
@@ -347,7 +396,7 @@
     if (error.name === 'NotAllowedError') return '알림 권한을 허용해야 기록 알림을 켤 수 있어요. 이 기기의 알림 설정을 확인해 주세요.';
     if (error.name === 'InvalidStateError') return '기존 알림 연결을 끈 뒤 다시 켜 주세요.';
     if (error.name === 'AbortError' || error.name === 'NetworkError') return '기기의 푸시 서비스에 연결하지 못했어요. 네트워크와 기기의 알림 설정을 확인한 뒤 다시 시도해 주세요.';
-    if (error.name === 'Error') return error.message;
+    if (error.name === 'Error' || error.name === 'TimeoutError') return error.message;
     return '알림을 연결하지 못했어요. 권한과 네트워크를 확인한 뒤 다시 시도해 주세요.';
   }
 
@@ -358,6 +407,8 @@
     if (!match) { tell('알림 시각을 시와 분으로 선택해 주세요.', true); return; }
     const requested = {time: match[1], timeZone: currentZone()};
     const needsPermission = Notification.permission !== 'granted';
+    const promptWithSubscription = installed() && Notification.permission === 'default' && !separateAppPrompt;
+    let permissionConfirmed = false;
     busy = true;
     retry.hidden = true;
     siteHelp.hidden = true;
@@ -366,8 +417,7 @@
     try {
       try { deviceKey = loadDeviceKey(true); }
       catch { throw new Error('기기 저장 공간을 허용한 뒤 알림을 설정해 주세요.'); }
-      // Ask within the tap. If permission is already granted, subscribe in the same gesture.
-      if (needsPermission) {
+      if (needsPermission && !promptWithSubscription) {
         const permission = await requestSitePermission();
         if (permission !== 'granted') {
           if (permission === 'closed') return;
@@ -375,23 +425,39 @@
             tell(blockedMessage());
             retry.hidden = false;
           } else if (permission === 'unconfirmed') {
-            tell('이 사이트의 알림 권한은 아직 허용되지 않았어요. 허용한 뒤 ‘알림 켜기’를 다시 눌러 주세요.');
-          } else tell('권한을 선택하지 않았어요. 알림을 받으려면 ‘알림 켜기’를 다시 눌러 주세요.');
+            tell(installed() ? '하루결 앱의 알림 권한이 아직 허용되지 않았어요. ‘앱 알림 권한 요청’을 다시 눌러 주세요.'
+              : '이 사이트의 알림 권한은 아직 허용되지 않았어요. 허용한 뒤 ‘알림 켜기’를 다시 눌러 주세요.');
+          } else tell('권한을 선택하지 않았어요. 알림을 받으려면 다시 눌러 주세요.');
           return;
         }
+        permissionConfirmed = true;
+        separateAppPrompt = false;
         siteHelp.hidden = true;
       }
-      if (!subscription) {
-        tell('이 기기를 푸시 알림 서비스에 연결하고 있어요.');
-        subscription = await withTimeout(worker.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: publicKey}),
-          45000, '기기의 푸시 서비스가 응답하지 않았어요. 네트워크를 확인하고 ‘다시 확인’을 눌러 주세요.');
+      if (!subscription || promptWithSubscription) {
+        siteHelp.hidden = !(promptWithSubscription && isAndroid);
+        tell(promptWithSubscription ? '하루결 앱에 알림을 연결하고 있어요. 권한 창이 뜨면 ‘허용’을 눌러 주세요.'
+          : '이 기기를 푸시 알림 서비스에 연결하고 있어요.');
+        const linked = await subscribeFromSettings(promptWithSubscription);
+        if (linked === 'request-permission') { offerAppPermission(); return; }
+        if (!linked) return;
+        subscription = linked;
+        separateAppPrompt = false;
+        siteHelp.hidden = true;
       }
+      if (Notification.permission === 'denied') { tell(blockedMessage()); retry.hidden = false; return; }
       tell('알림 시각을 서버에 저장하고 있어요.');
       await api('PUT', {deviceKey, subscription: subscription.toJSON(), ...requested});
       reminder = requested;
       showState();
     } catch (error) {
-      if (needsPermission && error.name === 'NotAllowedError' && Notification.permission === 'granted') {
+      if (promptWithSubscription && Notification.permission === 'default' &&
+          (error.name === 'NotAllowedError' || error.name === 'TimeoutError')) {
+        offerAppPermission();
+        return;
+      }
+      if (needsPermission && error.name === 'NotAllowedError' && Notification.permission !== 'denied' &&
+          (Notification.permission === 'granted' || (installed() && permissionConfirmed))) {
         // Some browsers require a fresh gesture after their native permission dialog closes.
         tell('알림 권한을 허용했어요. ‘알림 켜기’를 한 번 더 눌러 기기를 연결해 주세요.');
         return;
@@ -430,7 +496,7 @@
   });
 
   retry.addEventListener('click', () => {
-    if (checkPendingPermission) checkPendingPermission();
+    if (pendingRetry) pendingRetry();
     else refresh();
   });
   window.addEventListener('online', () => { if (dialog.open) refresh(); });

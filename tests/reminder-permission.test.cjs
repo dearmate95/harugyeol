@@ -8,7 +8,7 @@ const settings = readFileSync(require.resolve('../src/app-settings.js'), 'utf8')
 const nextTurn = () => new Promise(resolve => setImmediate(resolve));
 
 // Run the settings form with a browser that never settles its native permission prompt.
-async function openSettings() {
+async function openSettings({appWindow = false, permission = 'default'} = {}) {
   const elements = new Map();
   function el(id) {
     if (!elements.has(id)) elements.set(id, Object.assign(new EventTarget(), {toggleAttribute() {}}));
@@ -19,7 +19,7 @@ async function openSettings() {
   dialog.showModal = () => { dialog.open = true; };
   el('reminder-time').value = '21:00';
   const form = el('reminder-form');
-  const notification = {permission: 'default'};
+  const notification = {permission};
   const prompts = [];
   notification.requestPermission = callback => { prompts.push(callback); };
   let pushPermission = 'prompt';
@@ -42,7 +42,7 @@ async function openSettings() {
   const publicKey = Buffer.concat([Buffer.from([4]), Buffer.alloc(64)]).toString('base64url');
   vm.runInNewContext(settings, {
     window, document, Notification: notification, location,
-    navigator: {userAgent: 'Android SamsungBrowser/29.0', serviceWorker, onLine: true}, matchMedia: () => ({matches: true}),
+    navigator: {userAgent: 'Android SamsungBrowser/29.0', serviceWorker, onLine: true}, matchMedia: () => ({matches: appWindow}),
     localStorage: {getItem: k => local.get(k), setItem: (k, v) => local.set(k, v)}, crypto: webcrypto, atob, btoa,
     queueMicrotask, AbortController, setTimeout: (fn, ms) => setTimeout(fn, ms).unref(), clearTimeout,
     setInterval: (fn, ms) => setInterval(fn, ms).unref(), clearInterval,
@@ -61,7 +61,7 @@ async function openSettings() {
     dialog.open = false;
     dialog.dispatchEvent(new Event('close'));
   };
-  return {el, document, notification, prompts, schedules, submit, close,
+  return {el, document, notification, pushManager, prompts, schedules, submit, close,
     grantPush: () => { pushPermission = 'granted'; }};
 }
 
@@ -129,4 +129,90 @@ test('a callback-only browser can grant permission without returning a Promise',
   app.prompts[0]('granted');
   await nextTurn();
   assert.deepEqual(app.schedules, ['21:00']);
+});
+
+test('the installed app requests push on the enable tap and writes only after native registration', async () => {
+  const app = await openSettings({appWindow: true});
+  let allow;
+  app.pushManager.subscribe = options => {
+    assert.equal(options.userVisibleOnly, true);
+    return new Promise(resolve => { allow = () => resolve({toJSON: () => ({endpoint: 'test-only'})}); });
+  };
+  app.submit();
+  assert.equal(typeof allow, 'function');
+  assert.equal(app.el('reminder-site-link').hidden, true);
+  assert.doesNotMatch(app.el('reminder-site-instructions').textContent, /브라우저|일반 탭/);
+  assert.equal(app.prompts.length, 0);
+  assert.deepEqual(app.schedules, []);
+  allow();
+  await nextTurn();
+  assert.deepEqual(app.schedules, ['21:00']);
+});
+
+test('an installed app with a missing prompt can request permission in the same settings dialog', async () => {
+  const app = await openSettings({appWindow: true});
+  const subscribe = app.pushManager.subscribe;
+  let finishOld;
+  app.pushManager.subscribe = () => new Promise(resolve => { finishOld = resolve; });
+  app.submit();
+  assert.equal(app.el('reminder-retry').textContent, '권한 창이 안 떠요');
+  app.el('reminder-retry').dispatchEvent(new Event('click'));
+  await nextTurn();
+  assert.equal(app.el('reminder-save').textContent, '앱 알림 권한 요청');
+  app.pushManager.subscribe = subscribe;
+  app.submit();
+  finishOld({toJSON: () => ({endpoint: 'old'})});
+  await nextTurn();
+  assert.deepEqual(app.schedules, []);
+  assert.equal(app.el('reminder-site-link').hidden, true);
+  app.notification.permission = 'granted';
+  app.prompts[0]('granted');
+  await nextTurn();
+  assert.deepEqual(app.schedules, ['21:00']);
+});
+
+test('an explicit denial in the installed app never saves a schedule', async () => {
+  const app = await openSettings({appWindow: true});
+  app.pushManager.subscribe = () => {
+    app.notification.permission = 'denied';
+    throw new DOMException('Permission denied', 'NotAllowedError');
+  };
+  app.submit();
+  await nextTurn();
+  assert.equal(app.el('reminder-save').disabled, true);
+  assert.match(app.el('reminder-status').textContent, /하루결 앱의 푸시 권한이 차단/);
+  assert.equal(app.el('reminder-site-link').hidden, true);
+  assert.deepEqual(app.schedules, []);
+});
+
+test('an app that requires a separate grant can use a fresh tap with a stale notification getter', async () => {
+  const app = await openSettings({appWindow: true});
+  const subscribe = app.pushManager.subscribe;
+  app.pushManager.subscribe = () => { throw new DOMException('Tap required', 'NotAllowedError'); };
+  app.submit();
+  await nextTurn();
+  assert.equal(app.el('reminder-save').textContent, '앱 알림 권한 요청');
+  app.submit();
+  app.grantPush();
+  app.el('reminder-retry').dispatchEvent(new Event('click'));
+  await nextTurn();
+  assert.equal(app.el('reminder-save').textContent, '알림 켜기');
+  assert.deepEqual(app.schedules, []);
+  app.pushManager.subscribe = subscribe;
+  app.submit();
+  await nextTurn();
+  assert.equal(app.prompts.length, 1);
+  assert.deepEqual(app.schedules, ['21:00']);
+});
+
+test('closing the installed settings discards a late push registration', async () => {
+  const app = await openSettings({appWindow: true});
+  let finish;
+  app.pushManager.subscribe = () => new Promise(resolve => { finish = resolve; });
+  app.submit();
+  app.close();
+  await nextTurn();
+  finish({toJSON: () => ({endpoint: 'late'})});
+  await nextTurn();
+  assert.deepEqual(app.schedules, []);
 });
