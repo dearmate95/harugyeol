@@ -6045,7 +6045,7 @@ window.validAccountManifest = validManifest;
   const isIOS = /iP(ad|hone|od)/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const storageKey = 'harugyeol.reminder.device.v1';
-  const validTime = /^([01]\d|2[0-3]):[0-5]\d$/;
+  const validTime = /^((?:[01]\d|2[0-3]):[0-5]\d)(?::00(?:\.0+)?)?$/;
   let installedHere = false;
   let workerPromise;
   let worker = null;
@@ -6096,8 +6096,8 @@ window.validAccountManifest = validManifest;
   function supportMessage() {
     if (!window.isSecureContext) return '알림을 사용하려면 하루결을 HTTPS 주소로 열어 주세요.';
     if (isIOS && !installed()) return 'iPhone·iPad는 홈 화면에 추가한 하루결에서 알림을 켤 수 있어요.';
-    if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window))
-      return '이 브라우저는 웹 푸시 알림을 지원하지 않아요.';
+    if (!('serviceWorker' in navigator && 'PushManager' in window) || typeof window.Notification?.requestPermission !== 'function')
+      return '이 브라우저는 웹 푸시 알림을 지원하지 않아요. 기기의 기본 브라우저에서 하루결을 열어 주세요.';
     if (!currentZone()) return '기기의 시간대를 확인한 뒤 다시 열어 주세요.';
     return '';
   }
@@ -6106,9 +6106,18 @@ window.validAccountManifest = validManifest;
     return Intl.DateTimeFormat().resolvedOptions().timeZone || '';
   }
 
+  function withTimeout(operation, milliseconds, message) {
+    let timer;
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(message)), milliseconds);
+    });
+    return Promise.race([operation, timeout]).finally(() => clearTimeout(timer));
+  }
+
   function startWorker() {
     if (!workerPromise) {
-      workerPromise = navigator.serviceWorker.register('/sw.js', {scope: '/'}).then(() => navigator.serviceWorker.ready)
+      const active = navigator.serviceWorker.register('/sw.js', {scope: '/'}).then(() => navigator.serviceWorker.ready);
+      workerPromise = withTimeout(active, 12000, '앱 연결을 준비하지 못했어요. 다시 확인해 주세요.')
         .catch(error => { workerPromise = null; throw error; });
     }
     return workerPromise;
@@ -6174,6 +6183,12 @@ window.validAccountManifest = validManifest;
     status.toggleAttribute('data-error', error);
   }
 
+  function blockedMessage() {
+    return isIOS
+      ? '알림이 차단되어 있어요. 기기 설정 → 알림 → 하루결에서 알림을 허용한 뒤 ‘다시 확인’을 눌러 주세요.'
+      : '알림이 차단되어 있어요. 브라우저의 사이트 설정에서 하루결 알림을 허용한 뒤 ‘다시 확인’을 눌러 주세요.';
+  }
+
   function stalePushKey() {
     const key = subscription?.options?.applicationServerKey;
     if (!key || !publicKey) return false;
@@ -6198,7 +6213,7 @@ window.validAccountManifest = validManifest;
     const denied = 'Notification' in window && Notification.permission === 'denied';
     if (unsupported) tell(unsupported);
     else if (denied) {
-      tell('알림이 차단되어 있어요. 이 기기의 하루결 알림 권한을 허용해 주세요.');
+      tell(blockedMessage());
       retry.hidden = false;
     }
     else if (stalePushKey()) tell('알림 연결이 바뀌었어요. 이 기기의 알림을 한 번 끈 뒤 다시 켜 주세요.');
@@ -6223,26 +6238,19 @@ window.validAccountManifest = validManifest;
       if (unsupported && !deviceKey) { tell(unsupported); return; }
       tell('알림 설정을 확인하고 있어요.');
       if (!navigator.onLine) throw new Error('인터넷에 연결하면 알림 설정을 확인할 수 있어요.');
-      let timeout;
-      let prepared;
-      try {
-        if (!unsupported) {
-          prepared = await Promise.race([startWorker(), new Promise((_, reject) => {
-            timeout = setTimeout(() => reject(new Error('앱 연결을 준비하지 못했어요. 다시 확인해 주세요.')), 12000);
-          })]);
-        }
-        const [saved, existing] = await Promise.all([
-          api('GET'), prepared ? prepared.pushManager.getSubscription() : null
-        ]);
-        if (run !== generation) return;
-        worker = prepared || null;
-        subscription = existing;
-        publicKey = decodeKey(saved.publicKey);
-        reminder = saved.reminder || null;
-        if (reminder) time.value = reminder.time;
-        ready = true;
-        showState();
-      } finally { clearTimeout(timeout); }
+      const prepared = unsupported ? null : await startWorker();
+      const [saved, existing] = await Promise.all([
+        api('GET'), prepared && withTimeout(prepared.pushManager.getSubscription(), 15000,
+          '기기의 알림 연결을 확인하는 데 시간이 걸리고 있어요. 잠시 후 다시 확인해 주세요.')
+      ]);
+      if (run !== generation) return;
+      worker = prepared;
+      subscription = existing;
+      publicKey = decodeKey(saved.publicKey);
+      reminder = saved.reminder || null;
+      if (reminder) time.value = reminder.time;
+      ready = true;
+      showState();
     } catch (error) {
       if (run !== generation) return;
       tell(readableError(error), true);
@@ -6252,37 +6260,59 @@ window.validAccountManifest = validManifest;
   }
 
   function readableError(error) {
+    if (error.name === 'NotAllowedError' && window.Notification?.permission === 'denied') return blockedMessage();
     if (error.name === 'NotAllowedError') return '알림 권한을 허용해야 기록 알림을 켤 수 있어요. 이 기기의 알림 설정을 확인해 주세요.';
     if (error.name === 'InvalidStateError') return '기존 알림 연결을 끈 뒤 다시 켜 주세요.';
+    if (error.name === 'AbortError' || error.name === 'NetworkError') return '기기의 푸시 서비스에 연결하지 못했어요. 네트워크와 기기의 알림 설정을 확인한 뒤 다시 시도해 주세요.';
     if (error.name === 'Error') return error.message;
     return '알림을 연결하지 못했어요. 권한과 네트워크를 확인한 뒤 다시 시도해 주세요.';
   }
 
   byId('reminder-form').addEventListener('submit', async event => {
     event.preventDefault();
-    if (save.disabled || !validTime.test(time.value)) return;
-    const requested = {time: time.value, timeZone: currentZone()};
-    let created = null;
+    if (save.disabled) return;
+    const match = validTime.exec(time.value);
+    if (!match) { tell('알림 시각을 시와 분으로 선택해 주세요.', true); return; }
+    const requested = {time: match[1], timeZone: currentZone()};
+    const needsPermission = Notification.permission !== 'granted';
     busy = true;
     retry.hidden = true;
     controls();
+    save.textContent = '알림 설정 중…';
     try {
       try { deviceKey = loadDeviceKey(true); }
       catch { throw new Error('기기 저장 공간을 허용한 뒤 알림을 설정해 주세요.'); }
-      // Subscribe directly in the user gesture so iOS can show its permission prompt.
-      if (!subscription) {
-        created = await worker.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: publicKey});
-        subscription = created;
+      // Ask within the tap. If permission is already granted, subscribe in the same gesture.
+      if (needsPermission) {
+        tell('브라우저의 알림 권한 요청에서 ‘허용’을 선택해 주세요.');
+        const permission = await withTimeout(Notification.requestPermission(), 60000,
+          '알림 권한을 확인하지 못했어요. 브라우저의 알림 권한을 확인한 뒤 ‘다시 확인’을 눌러 주세요.');
+        if (permission !== 'granted') {
+          if (permission === 'denied') {
+            tell(blockedMessage());
+            retry.hidden = false;
+          }
+          else tell('권한을 선택하지 않았어요. 알림을 받으려면 ‘알림 켜기’를 다시 눌러 주세요.');
+          return;
+        }
       }
+      if (!subscription) {
+        tell('이 기기를 푸시 알림 서비스에 연결하고 있어요.');
+        subscription = await withTimeout(worker.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: publicKey}),
+          45000, '기기의 푸시 서비스가 응답하지 않았어요. 네트워크를 확인하고 ‘다시 확인’을 눌러 주세요.');
+      }
+      tell('알림 시각을 서버에 저장하고 있어요.');
       await api('PUT', {deviceKey, subscription: subscription.toJSON(), ...requested});
       reminder = requested;
       showState();
     } catch (error) {
-      // A failed first registration must not leave a newly created endpoint receiving pushes.
-      if (created) {
-        try { await created.unsubscribe(); } catch { /* Inspect browser state again on retry. */ }
-        subscription = null;
+      if (needsPermission && error.name === 'NotAllowedError' && Notification.permission === 'granted') {
+        // Some browsers require a fresh gesture after their native permission dialog closes.
+        tell('알림 권한을 허용했어요. ‘알림 켜기’를 한 번 더 눌러 기기를 연결해 주세요.');
+        return;
       }
+      // The browser subscription or server save may have completed after a timeout.
+      // Reconcile both on retry before changing either one.
       ready = false;
       retry.hidden = false;
       tell(readableError(error), true);
@@ -6294,12 +6324,13 @@ window.validAccountManifest = validManifest;
     busy = true;
     retry.hidden = true;
     controls();
+    tell('이 기기의 기록 알림을 끄고 있어요.');
     try {
       if (deviceKey) await api('DELETE', {deviceKey});
       reminder = null;
       if (subscription) {
         try {
-          await subscription.unsubscribe();
+          await withTimeout(subscription.unsubscribe(), 15000, '기기 연결 해제 시간 초과');
         } catch {
           throw new Error('예약 알림을 껐어요. 기기의 연결 상태를 다시 확인해 주세요.');
         }
