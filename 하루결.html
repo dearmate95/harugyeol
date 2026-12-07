@@ -4193,14 +4193,14 @@ window.validAccountManifest = validManifest;
       if (!sdk) { storage.bind(null); update({status: 'unavailable', readyToEdit: true}); return; }
       void checkProvider();
       await limit(sdk.handleAuthCallback(), 15000);
-      let expectedUser;
+      // The first getUser() can emit a login while restoring this same session.
+      const user = await limit(sdk.getUser(), 15000);
+      const expectedUser = user?.id || null;
       sdk.onAuthChange((event, profile) => {
         if (loggingOut) return;
         if ((event === 'logout' && expectedUser !== null) ||
             (event === 'login' && (profile?.id || null) !== expectedUser)) reloadPrivateView();
       });
-      const user = await limit(sdk.getUser(), 15000);
-      expectedUser = user?.id || null;
       if (expectedUser) update({sessionPresent: true});
       if (user?.id) {
         const remote = await remoteData(user.id);
