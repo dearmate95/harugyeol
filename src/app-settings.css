@@ -142,6 +142,8 @@
 #app-settings button:disabled { opacity: .5; }
 #reminder-status { color: var(--forest); }
 #reminder-status[data-error] { color: #903e30; }
+#reminder-site-help { margin-top: 6px; }
+#reminder-site-help a { color: var(--forest); text-decoration: underline; }
 @media (max-width: 720px) {
   .top-inner { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding-top: 8px; }
   .top-inner nav {
