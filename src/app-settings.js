@@ -56,6 +56,8 @@
   const time = byId('reminder-time');
   const save = byId('reminder-save');
   const off = byId('reminder-off');
+  const test = byId('reminder-test');
+  const testStatus = byId('reminder-test-status');
   const retry = byId('reminder-retry');
   const status = byId('reminder-status');
   const siteHelp = byId('reminder-site-help');
@@ -75,6 +77,7 @@
   let deviceKey = '';
   let ready = false;
   let busy = false;
+  let savingTime = false;
   let generation = 0;
   let pendingRetry = null;
   let separateAppPrompt = false;
@@ -192,7 +195,7 @@
     try {
       const response = await fetch('/api/reminders', {
         method, headers, body: body && JSON.stringify(body), credentials: 'same-origin',
-        cache: 'no-store', redirect: 'manual', signal: controller.signal
+        cache: 'no-store', redirect: 'manual', signal: controller.signal, keepalive: method === 'PUT'
       });
       if (response.status === 401 || response.status === 403 || response.type === 'opaqueredirect')
         throw new Error('하루결 사이트에 다시 로그인한 뒤 시도해 주세요.');
@@ -325,9 +328,15 @@
   function controls() {
     const denied = 'Notification' in window && Notification.permission === 'denied';
     const possible = !supportMessage() && !denied && ready && !!worker && !!publicKey && !stalePushKey() && navigator.onLine;
-    time.disabled = busy || !possible;
+    const enabled = Boolean(reminder && subscription);
+    time.disabled = !possible || (busy && !savingTime);
     save.disabled = busy || !possible;
-    save.textContent = reminder && subscription ? '시간 저장' : '알림 켜기';
+    save.textContent = enabled ? '시간 저장' : '알림 켜기';
+    byId('reminder-help').textContent = enabled
+      ? '알림 시각을 바꾸면 자동으로 저장해요.' : '시각을 정한 뒤 ‘알림 켜기’를 누르세요.';
+    test.hidden = !enabled || !worker?.showNotification;
+    test.disabled = busy || !possible;
+    if (test.hidden) { testStatus.hidden = true; testStatus.textContent = ''; }
     if (separateAppPrompt && installed() && window.Notification?.permission === 'default')
       save.textContent = '앱 알림 권한 요청';
     off.hidden = !reminder && !subscription;
@@ -400,16 +409,17 @@
     return '알림을 연결하지 못했어요. 권한과 네트워크를 확인한 뒤 다시 시도해 주세요.';
   }
 
-  byId('reminder-form').addEventListener('submit', async event => {
-    event.preventDefault();
+  async function saveReminder() {
     if (save.disabled) return;
     const match = validTime.exec(time.value);
     if (!match) { tell('알림 시각을 시와 분으로 선택해 주세요.', true); return; }
     const requested = {time: match[1], timeZone: currentZone()};
-    const needsPermission = Notification.permission !== 'granted';
-    const promptWithSubscription = installed() && Notification.permission === 'default' && !separateAppPrompt;
+    const updating = Boolean(reminder && subscription);
+    const needsPermission = !updating && Notification.permission !== 'granted';
+    const promptWithSubscription = needsPermission && installed() && Notification.permission === 'default' && !separateAppPrompt;
     let permissionConfirmed = false;
     busy = true;
+    savingTime = updating;
     retry.hidden = true;
     siteHelp.hidden = true;
     controls();
@@ -446,7 +456,7 @@
         siteHelp.hidden = true;
       }
       if (Notification.permission === 'denied') { tell(blockedMessage()); retry.hidden = false; return; }
-      tell('알림 시각을 서버에 저장하고 있어요.');
+      tell(requested.time + ' 알림을 서버에 저장하고 있어요.');
       await api('PUT', {deviceKey, subscription: subscription.toJSON(), ...requested});
       reminder = requested;
       showState();
@@ -467,6 +477,37 @@
       ready = false;
       retry.hidden = false;
       tell(readableError(error), true);
+    } finally { savingTime = false; busy = false; controls(); }
+    // If another time was chosen during the write, send it after the first one finishes.
+    if (reminder === requested) saveChangedTime();
+  }
+
+  function saveChangedTime() {
+    const selected = validTime.exec(time.value)?.[1];
+    if (reminder && subscription && selected && selected !== reminder.time) void saveReminder();
+  }
+
+  time.addEventListener('change', saveChangedTime);
+  time.addEventListener('blur', saveChangedTime);
+  byId('reminder-form').addEventListener('submit', event => {
+    event.preventDefault();
+    void saveReminder();
+  });
+
+  test.addEventListener('click', async () => {
+    if (test.disabled || test.hidden) return;
+    busy = true;
+    controls();
+    testStatus.hidden = false;
+    testStatus.textContent = '기기 알림을 확인하고 있어요.';
+    try {
+      await withTimeout(worker.showNotification('하루결 · 테스트 알림', {
+        body: '이 기기의 알림 표시와 소리를 확인해 주세요.',
+        icon: '/icons/icon-192.png', tag: 'harugyeol-device-test', renotify: true, silent: false, lang: 'ko'
+      }), 6000, '기기의 알림 표시 응답을 확인하지 못했어요.');
+      testStatus.textContent = '이 기기에 테스트 알림 표시를 요청했어요. 휴대폰 알림창을 확인해 주세요.';
+    } catch {
+      testStatus.textContent = '이 기기에 테스트 알림을 표시하지 못했어요. 휴대폰의 하루결 알림 설정을 확인해 주세요.';
     } finally { busy = false; controls(); }
   });
 

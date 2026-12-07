@@ -8,7 +8,7 @@ const settings = readFileSync(require.resolve('../src/app-settings.js'), 'utf8')
 const nextTurn = () => new Promise(resolve => setImmediate(resolve));
 
 // Run the settings form with a browser that never settles its native permission prompt.
-async function openSettings({appWindow = false, permission = 'default'} = {}) {
+async function openSettings({appWindow = false, permission = 'default', onWrite} = {}) {
   const elements = new Map();
   function el(id) {
     if (!elements.has(id)) elements.set(id, Object.assign(new EventTarget(), {toggleAttribute() {}}));
@@ -31,7 +31,8 @@ async function openSettings({appWindow = false, permission = 'default'} = {}) {
       return {toJSON: () => ({endpoint: 'test-only'})};
     },
   };
-  const registration = {pushManager};
+  const notifications = [];
+  const registration = {pushManager, showNotification: async (title, options) => notifications.push({title, options})};
   const serviceWorker = Object.assign(new EventTarget(), {
     register: async () => registration, ready: Promise.resolve(registration),
   });
@@ -51,6 +52,7 @@ async function openSettings({appWindow = false, permission = 'default'} = {}) {
       if (options.method === 'GET') return Response.json({publicKey, reminder: null});
       assert.equal(options.method, 'PUT');
       schedules.push(JSON.parse(options.body).time);
+      await onWrite?.(options);
       return new Response(null, {status: 204});
     },
   });
@@ -61,9 +63,50 @@ async function openSettings({appWindow = false, permission = 'default'} = {}) {
     dialog.open = false;
     dialog.dispatchEvent(new Event('close'));
   };
-  return {el, document, notification, pushManager, prompts, schedules, submit, close,
+  return {el, document, notification, pushManager, prompts, schedules, notifications, submit, close,
     grantPush: () => { pushPermission = 'granted'; }};
 }
+
+test('a committed time change saves an enabled reminder, including a later choice made during the write', async () => {
+  let finishWrite;
+  const app = await openSettings({permission: 'granted', onWrite: options => {
+    assert.equal(options.keepalive, true);
+    if (JSON.parse(options.body).time === '18:04') return new Promise(resolve => { finishWrite = resolve; });
+  }});
+  const picker = app.el('reminder-time');
+  function choose(value) { picker.value = value; picker.dispatchEvent(new Event('change')); }
+  choose('18:03');
+  assert.deepEqual(app.schedules, []);
+  app.submit();
+  await nextTurn();
+  choose('18:04');
+  assert.deepEqual(app.schedules, ['18:03', '18:04']);
+  assert.equal(picker.disabled, false);
+  choose('18:05');
+  picker.dispatchEvent(new Event('blur'));
+  assert.equal(app.schedules.length, 2);
+  finishWrite();
+  await nextTurn();
+  assert.deepEqual(app.schedules, ['18:03', '18:04', '18:05']);
+  assert.match(app.el('reminder-status').textContent, /매일 18:05/);
+  picker.dispatchEvent(new Event('blur'));
+  assert.equal(app.schedules.length, 3);
+});
+
+test('a device notification test uses the existing permission without changing the reservation', async () => {
+  const app = await openSettings({permission: 'granted', appWindow: true});
+  assert.equal(app.el('reminder-test').hidden, true);
+  app.submit();
+  await nextTurn();
+  assert.equal(app.el('reminder-test').hidden, false);
+  app.el('reminder-test').dispatchEvent(new Event('click'));
+  await nextTurn();
+  assert.equal(app.notifications.length, 1);
+  assert.equal(app.notifications[0].options.renotify, true);
+  assert.equal(app.notifications[0].options.silent, false);
+  assert.equal(app.notifications[0].options.tag, 'harugyeol-device-test');
+  assert.deepEqual(app.schedules, ['21:00']);
+});
 
 test('returning from site settings with an actual grant finishes one pending reservation', async () => {
   const app = await openSettings();

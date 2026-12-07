@@ -96,6 +96,10 @@ export async function saveSchedule(db, hash, subscription, time, timeZone) {
     ON CONFLICT (device_hash) DO UPDATE SET
       endpoint_hash = EXCLUDED.endpoint_hash, subscription = EXCLUDED.subscription,
       local_time = EXCLUDED.local_time, time_zone = EXCLUDED.time_zone, updated_at = now(),
+      last_sent_date = CASE
+        WHEN (diary_reminders.local_time, diary_reminders.time_zone)
+          IS DISTINCT FROM (EXCLUDED.local_time, EXCLUDED.time_zone) THEN NULL
+        ELSE diary_reminders.last_sent_date END,
       schedule_version = diary_reminders.schedule_version + 1, lease_token = NULL, retry_after = NULL
     WHERE (diary_reminders.subscription, diary_reminders.local_time, diary_reminders.time_zone)
       IS DISTINCT FROM (EXCLUDED.subscription, EXCLUDED.local_time, EXCLUDED.time_zone)

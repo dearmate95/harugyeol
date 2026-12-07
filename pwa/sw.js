@@ -3,6 +3,10 @@
 const isDiaryPage = url => url.origin === self.location.origin &&
   (url.pathname === '/' || url.pathname === '/index.html');
 
+self.addEventListener('install', event => {
+  event.waitUntil(self.skipWaiting());
+});
+
 self.addEventListener('activate', event => {
   event.waitUntil(self.clients.claim());
 });
@@ -25,6 +29,8 @@ self.addEventListener('push', event => {
     body: '오늘의 한 장면을 한 줄로 남겨 보세요.',
     icon: '/icons/icon-192.png',
     tag: 'harugyeol-daily-reminder',
+    renotify: true,
+    silent: false,
     lang: 'ko'
   }));
 });

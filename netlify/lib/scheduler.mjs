@@ -6,7 +6,7 @@ const BATCH_SIZE = 8;
 const MAX_BATCHES = 8;
 const MAX_JOB_MS = 17_000;
 const CATCH_UP_MINUTES = 5;
-const CONTACT = "https://harugyeol-ps2m.netlify.app/";
+const CONTACT = "https://woven-days.netlify.app/";
 
 // A local calendar date identifies an occurrence, including across midnight and DST.
 // PostgreSQL maps a missing time forward through the gap and a repeated time to its later occurrence.
@@ -51,14 +51,16 @@ export async function sendPush(subscription, keys, { transport = fetch } = {}) {
   // Revalidate persisted push endpoints at the point of delivery; never follow redirects.
   const target = validSubscription(subscription);
   if (!target) return { status: 410, retryAfter: null };
-  const request = generateRequestDetails(target, null, {
-    TTL: 300,
-    urgency: "normal",
+  const request = generateRequestDetails(target, "daily-reminder", {
+    TTL: 30 * 60,
+    urgency: "high",
+    topic: "harugyeol-daily-reminder",
     vapidDetails: { subject: CONTACT, publicKey: keys.publicKey, privateKey: keys.privateKey },
   });
   const response = await transport(request.endpoint, {
     method: request.method,
     headers: request.headers,
+    body: request.body,
     redirect: "manual",
     signal: AbortSignal.timeout(4_000),
   });
