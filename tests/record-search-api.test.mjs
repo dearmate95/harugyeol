@@ -46,6 +46,7 @@ test('a changed session stops the search before reserving quota or calling the m
   for (const [options, status] of [
     [{marker: 'previous-account'}, 401],
     [{account: {id: 'current-account'}}, 403],
+    [{account: {id: 'member'}, marker: 'quota-owner'}, 403],
   ]) {
     const result = await runSearch(options);
     assert.equal(result.reply.status, status);
@@ -73,7 +74,7 @@ test('guest quota exhaustion rolls back the shared site reservation before the m
     },
     release() {},
   })}};
-  const {reply, modelInputs} = await runSearch({reserve: subject => reserveSearch(subject, db)});
+  const {reply, modelInputs} = await runSearch({reserve: subject => reserveSearch(subject, db, null)});
   assert.equal(reply.status, 429);
   assert.equal((await reply.json()).error, 'daily_limit');
   assert.deepEqual(counters[0], ['site', 1000]);
@@ -81,4 +82,43 @@ test('guest quota exhaustion rolls back the shared site reservation before the m
   assert.equal(counters[1][1], 100);
   assert.deepEqual(transaction, ['BEGIN', 'ROLLBACK']);
   assert.deepEqual(modelInputs, []);
+});
+
+test('the owner and the shared pool each have 1,000 daily searches', async t => {
+  const ownerId = 'quota-owner';
+  const cases = [
+    {name: 'owner can start after the shared pool is empty', who: ownerId, total: 1000, owner: 0, status: 200},
+    {name: 'owner can take the final private search', who: ownerId, total: 1999, owner: 999, status: 200},
+    {name: 'owner cannot borrow unused shared searches', who: ownerId, total: 1050, owner: 1000, status: 429},
+    {name: 'member can use the final shared search after the owner is done', who: 'member', total: 1999, owner: 1000, status: 200},
+    {name: 'guest can use shared capacity freed by earlier owner calls', who: 'guest', total: 1000, owner: 80, status: 200},
+    {name: 'guest cannot borrow unused private searches', who: 'guest', total: 1080, owner: 80, status: 429},
+    {name: 'member still has an individual cap', who: 'member', total: 200, owner: 10, personal: 100, status: 429},
+    {name: 'guest still has an individual cap', who: 'guest', total: 200, owner: 10, personal: 100, status: 429},
+  ];
+  for (const entry of cases) {
+    await t.test(entry.name, async () => {
+      const transaction = [];
+      const db = {pool: {connect: async () => ({
+        async query(sql, params) {
+          if (!params) { transaction.push(sql); return; }
+          if (sql.trimStart().startsWith('SELECT')) {
+            assert.deepEqual(params, ['user:' + ownerId]);
+            return {rows: entry.owner ? [{calls: entry.owner}] : []};
+          }
+          const [scope, limit] = params;
+          const used = scope === 'site' ? entry.total : scope === 'user:' + ownerId ? entry.owner : entry.personal ?? 0;
+          return used < limit ? {rowCount: 1, rows: [{calls: used + 1}]} : {rowCount: 0, rows: []};
+        },
+        release() {},
+      })}};
+      const {reply, modelInputs} = await runSearch({
+        account: entry.who === 'guest' ? null : {id: entry.who}, marker: entry.who,
+        reserve: subject => reserveSearch(subject, db, ownerId),
+      });
+      assert.equal(reply.status, entry.status);
+      assert.deepEqual(transaction, ['BEGIN', entry.status === 200 ? 'COMMIT' : 'ROLLBACK']);
+      assert.equal(modelInputs.length, entry.status === 200 ? 1 : 0);
+    });
+  }
 });

@@ -3,6 +3,9 @@ import { isIP } from 'node:net';
 import { AccountError, json, readBytes, siteDatabase } from './account.mjs';
 
 const model = 'gpt-6.2-sol';
+const sharedDailyLimit = 1000;
+const ownerDailyLimit = 1000;
+const individualDailyLimit = 100;
 const schema = {
   type: 'object', additionalProperties: false, required: ['start', 'end', 'groups'],
   properties: {
@@ -36,28 +39,43 @@ function guestQuotaId(clientIp, key) {
   return 'guest:' + digest;
 }
 
-export async function reserveSearch(subjectId, db = siteDatabase()) {
+function serverEnv(name) {
+  return globalThis.Netlify?.env?.get(name) || process.env[name];
+}
+
+async function incrementCounter(client, scope, limit) {
+  const result = await client.query(`
+    INSERT INTO diary_search_usage (scope, usage_day, calls)
+    VALUES ($1, (now() AT TIME ZONE 'Asia/Seoul')::date, 1)
+    ON CONFLICT (scope) DO UPDATE SET
+        usage_day = EXCLUDED.usage_day,
+        calls = CASE WHEN diary_search_usage.usage_day = EXCLUDED.usage_day
+                     THEN diary_search_usage.calls + 1 ELSE 1 END
+    WHERE diary_search_usage.usage_day < EXCLUDED.usage_day OR
+          (diary_search_usage.usage_day = EXCLUDED.usage_day AND diary_search_usage.calls < $2)
+    RETURNING calls`, [scope, limit]);
+  if (!result.rowCount) throw new AccountError(429, 'daily_limit');
+  return result.rows[0].calls;
+}
+
+export async function reserveSearch(subjectId, db = siteDatabase(), ownerId = serverEnv('HARUGYEOL_SEARCH_OWNER_ID')) {
+  const isOwner = Boolean(ownerId) && subjectId === ownerId;
   const client = await db.pool.connect();
   let discard = false;
   try {
     await client.query('BEGIN');
-    // Lock the site counter first so concurrent users cannot overspend or partially use a quota.
-    for (const [scope, limit] of [['site', 1000], ['user:' + subjectId, 100]]) {
-      const result = await client.query(`
-        INSERT INTO diary_search_usage (scope, usage_day, calls)
-        VALUES ($1, (now() AT TIME ZONE 'Asia/Seoul')::date, 1)
-        ON CONFLICT (scope) DO UPDATE SET
-            usage_day = EXCLUDED.usage_day,
-            calls = CASE WHEN diary_search_usage.usage_day = EXCLUDED.usage_day
-                         THEN diary_search_usage.calls + 1 ELSE 1 END
-        WHERE diary_search_usage.usage_day < EXCLUDED.usage_day OR
-              (diary_search_usage.usage_day = EXCLUDED.usage_day AND diary_search_usage.calls < $2)
-        RETURNING calls`, [scope, limit]);
-      if (!result.rowCount) throw new AccountError(429, 'daily_limit');
-      if (scope === 'site' && result.rows[0].calls === 1) {
-        await client.query(`DELETE FROM diary_search_usage
-          WHERE scope LIKE 'user:guest:%' AND usage_day < (now() AT TIME ZONE 'Asia/Seoul')::date`);
-      }
+    // Lock the total first. Existing total and account rows include calls made before rollout.
+    const total = await incrementCounter(client, 'site', sharedDailyLimit + (ownerId ? ownerDailyLimit : 0));
+    if (!isOwner && ownerId && total > sharedDailyLimit) {
+      const {rows} = await client.query(`SELECT calls FROM diary_search_usage
+        WHERE scope = $1 AND usage_day = (now() AT TIME ZONE 'Asia/Seoul')::date`, ['user:' + ownerId]);
+      const ownerCalls = rows[0]?.calls ?? 0;
+      if (total - ownerCalls > sharedDailyLimit) throw new AccountError(429, 'daily_limit');
+    }
+    await incrementCounter(client, 'user:' + subjectId, isOwner ? ownerDailyLimit : individualDailyLimit);
+    if (total === 1) {
+      await client.query(`DELETE FROM diary_search_usage
+        WHERE scope LIKE 'user:guest:%' AND usage_day < (now() AT TIME ZONE 'Asia/Seoul')::date`);
     }
     await client.query('COMMIT');
   } catch (error) {
@@ -84,7 +102,7 @@ function readPlan(result) {
 
 function apiKey() {
   // Netlify can inject OPENAI_API_KEY for its own AI Gateway. Only use the diary owner's key.
-  return globalThis.Netlify?.env?.get('HARUGYEOL_OPENAI_API_KEY') || process.env.HARUGYEOL_OPENAI_API_KEY;
+  return serverEnv('HARUGYEOL_OPENAI_API_KEY');
 }
 
 export async function handleRecordSearch(request, {getUser, clientIp, getKey = apiKey, reserve = reserveSearch, send = fetch}) {
