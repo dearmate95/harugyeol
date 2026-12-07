@@ -128,22 +128,7 @@
 #import-xlsx-conflicts { max-height: 8rem; overflow: auto; white-space: pre-line; }
 #import-xlsx-status:not(:empty) { margin-top: 8px; color: var(--forest); }
 #import-xlsx-status[data-error]:not(:empty) { color: #903e30; }
-#reminder-form { margin-top: 13px; }
-#reminder-form label { display: inline-block; margin-right: 9px; font-size: 14px; }
-#reminder-time {
-  padding: 6px 10px;
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  background: #fcfcf7;
-  font-size: 16px;
-}
-#reminder-zone { margin-top: 5px; font-size: 12px; }
-.reminder-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 9px; }
 #app-settings button:disabled { opacity: .5; }
-#reminder-status { color: var(--forest); }
-#reminder-status[data-error] { color: #903e30; }
-#reminder-site-help { margin-top: 6px; }
-#reminder-site-help a { color: var(--forest); text-decoration: underline; }
 @media (max-width: 720px) {
   .top-inner { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding-top: 8px; }
   .top-inner nav {

@@ -23,34 +23,3 @@ self.addEventListener('fetch', event => {
     { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } }
   )));
 });
-
-self.addEventListener('push', event => {
-  event.waitUntil(self.registration.showNotification('하루결', {
-    body: '오늘의 한 장면을 한 줄로 남겨 보세요.',
-    icon: '/icons/icon-192.png',
-    tag: 'harugyeol-daily-reminder',
-    renotify: true,
-    silent: false,
-    lang: 'ko'
-  }));
-});
-
-self.addEventListener('notificationclick', event => {
-  event.notification.close();
-  event.waitUntil(openToday());
-});
-
-async function openToday() {
-  const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-  for (const client of windows) {
-    if (!isDiaryPage(new URL(client.url))) continue;
-    try {
-      const active = await client.focus();
-      active.postMessage({ type: 'harugyeol:open-today' });
-      return;
-    } catch {
-      // This window may have been closed between matchAll and focus.
-    }
-  }
-  await self.clients.openWindow('/#daily');
-}
